@@ -37,6 +37,8 @@
 #include "../utils/few_modes_ft.hpp"
 #include "utils/error_checking.hpp"
 
+#include "../derived/derived_fields.hpp"
+
 namespace turbulence {
 using namespace parthenon::package::prelude;
 using parthenon::DevMemSpace;
@@ -117,8 +119,10 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
   auto hst_vars = pkg->Param<parthenon::HstVar_list>(parthenon::hist_param_key);
   const auto fluid = pkg->Param<Fluid>("fluid");
 
+  DerivedFields::RegisterDerivedFields(pkg);
+
   hst_vars.emplace_back(parthenon::HistoryOutputVar(parthenon::UserHistoryOperation::sum,
-                                                    TurbulenceHst<HstQuan::Ms>, "Ms"));
+                                                    TurbulenceHst<HstQuan::Ms>, "Ms"));            
   if (fluid == Fluid::glmmhd) {
     hst_vars.emplace_back(parthenon::HistoryOutputVar(
         parthenon::UserHistoryOperation::sum, TurbulenceHst<HstQuan::Ma>, "Ma"));
@@ -856,6 +860,8 @@ void Driving(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt) {
 void UserWorkBeforeOutput(MeshBlock *pmb, ParameterInput *pin,
                           const parthenon::SimTime & /*tm*/) {
   auto hydro_pkg = pmb->packages.Get("Hydro");
+
+  DerivedFields::CalculateDerivedFields(pmb);
 
   // Store (common) acceleration field in spectral space
   auto few_modes_ft = hydro_pkg->Param<FewModesFT>("turbulence/few_modes_ft");

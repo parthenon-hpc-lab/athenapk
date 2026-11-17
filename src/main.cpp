@@ -18,6 +18,8 @@
 
 #include "pgen/pgen.hpp"
 #include "tracers/tracers.hpp"
+
+#include "derived/summary_output.hpp"
 // Initialize defaults for package specific callback functions
 namespace Hydro {
 InitPackageDataFun_t ProblemInitPackageData = nullptr;
@@ -55,6 +57,10 @@ int main(int argc, char *argv[]) {
   // Redefine defaults
   pman.app_input->ProcessPackages = Hydro::ProcessPackages;
   pman.app_input->PreStepMeshUserWorkInLoop = Hydro::PreStepMeshUserWorkInLoop;
+
+  // Register the custom output type.
+  pman.app_input->RegisterUserOutput<SummaryOutput>("summary");
+
   const auto problem = pman.pinput->GetOrAddString("job", "problem_id", "unset");
 
   if (problem == "linear_wave") {
