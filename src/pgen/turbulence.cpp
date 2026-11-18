@@ -39,6 +39,13 @@
 
 #include "../derived/derived_fields.hpp"
 
+#include "energy_transfer/convert.hpp"
+#include "energy_transfer/field_spec.hpp"
+#include "energy_transfer/ingest.hpp"
+#include "energy_transfer/io_openpmd.hpp"
+#include "energy_transfer/shell_transfer.hpp"
+#include "energy_transfer/spectra.hpp"
+
 namespace turbulence {
 using namespace parthenon::package::prelude;
 using parthenon::DevMemSpace;

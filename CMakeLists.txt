@@ -78,6 +78,10 @@ else()
   find_package(parthenon REQUIRED)
 endif()
 
+set(ENERGY_TRANSFER_BUILD_TOOLS OFF CACHE BOOL "" FORCE)  # skip the offline tool -- AthenaPK doesn't need it
+set(ENERGY_TRANSFER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(external/energy_transfer energy_transfer)  # or the direct path from step 1
+
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 add_subdirectory(src)
 

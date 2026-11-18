@@ -28,8 +28,9 @@ add_executable(
         utils/few_modes_ft.hpp
 
         derived/summary_output.cpp
+        energy_transfer/transfer_output.cpp
 )
 
 add_subdirectory(pgen)
 
-target_link_libraries(athenaPK PRIVATE parthenon)
+target_link_libraries(athenaPK PRIVATE parthenon energy_transfer)
