@@ -21,6 +21,7 @@
 
 #include "derived/summary_output.hpp"
 #include "energy_transfer/transfer_output.hpp"
+#include "energy_transfer/spectra_output.hpp"
 
 // Initialize defaults for package specific callback functions
 namespace Hydro {
@@ -63,6 +64,7 @@ int main(int argc, char *argv[]) {
   // Register the custom output type.
   pman.app_input->RegisterUserOutput<SummaryOutput>("summary");
   pman.app_input->RegisterUserOutput<TransferOutput>("transfer");
+  pman.app_input->RegisterUserOutput<SpectraOutput>("spectra");
 
   const auto problem = pman.pinput->GetOrAddString("job", "problem_id", "unset");
 

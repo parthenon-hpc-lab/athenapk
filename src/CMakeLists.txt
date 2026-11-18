@@ -29,6 +29,7 @@ add_executable(
 
         derived/summary_output.cpp
         energy_transfer/transfer_output.cpp
+        energy_transfer/spectra_output.cpp
 )
 
 add_subdirectory(pgen)
