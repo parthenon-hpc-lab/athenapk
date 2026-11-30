@@ -340,12 +340,11 @@ TaskStatus RemoveParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
 
     // Assigning default value
     ParticlesCriterion removal_exception_criterion;
-    Real lifetime, removal_exception_threshold;
+    Real removal_exception_threshold;
     bool removal_exception = false;
     auto ltime = t_inj.Get();
 
     if (removal_enabled) {
-      lifetime = particles_pkg->Param<Real>(swarm_name + "_lifetime");
       ltime = swarm->Get<Real>("lifetime").Get();
       removal_exception = particles_pkg->Param<bool>(swarm_name + "_removal_exception");
       if (removal_exception) {
@@ -381,7 +380,8 @@ TaskStatus RemoveParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
                 }
 
                 if (keep_particle) {
-                  ltime(n) += lifetime;
+                  // Keep it until the next step, where the criterion is checked again
+                  ltime(n) = current_time - t_inj(n);
                 } else {
                   swarm_d.MarkParticleForRemoval(n);
                 }

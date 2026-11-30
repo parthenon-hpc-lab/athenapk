@@ -463,7 +463,7 @@ All parameters below are prefixed with the population's name, `SWARM_NAME_`:
 | `injection_timescale` | required, > 0 | Each timestep, an eligible cell receives one tracer with probability `injection_num_target / injection_timescale * dt` (including the `reference_level` scaling, and capped at 1). |
 | `removal_enabled` | `false` | Remove tracers once they reach `lifetime`. |
 | `lifetime` | -1 (never removed) | Time after injection (or seeding) at which a tracer is removed. Code units. |
-| `removal_exception` | `false` | Keep tracers reaching their `lifetime` in cells fulfilling `removal_exception_criterion`. Their lifetime is extended by another `lifetime`, after which the criterion is checked again. |
+| `removal_exception` | `false` | Keep tracers reaching their `lifetime` in cells fulfilling `removal_exception_criterion`. The criterion is then checked again at every step, and the tracer is removed at the first step it fails. |
 | `removal_exception_criterion` | required with `removal_exception` | As `injection_criterion`, but without `jet`. |
 | `removal_exception_threshold` | -1 | As `injection_threshold`. |
 | `fields` | empty | Additional fields of the population, see [Per-swarm fields](#per-swarm-fields). |
@@ -552,6 +552,8 @@ simulation: a restart keeps the restored tracers and ID counters, whatever the m
 Enabling tracers when restarting a run that had them disabled seeds them at the
 restart time. Restart files written before populations were introduced keep their
 tracers, as long as these are in a population named `tracers`.
+When restarting, `swarm_names` must list the same populations in the same order as in
+the restart file, otherwise the run stops with an error.
 
 ---
 

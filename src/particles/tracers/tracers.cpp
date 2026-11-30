@@ -196,6 +196,9 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   auto swarm_names = pin->GetOrAddVector<std::string>(
       "tracers", "swarm_names", std::vector<std::string>{"tracers"});
   tracers_pkg->AddParam<>("swarm_names", swarm_names);
+  // Overwritten on restart by the names saved in the file (see SeedInitialTracers)
+  tracers_pkg->AddParam<>("restart_swarm_names", swarm_names,
+                          Params::Mutability::Restart);
 
   // Package initialization happens before the Mesh exists, so mirror Mesh's
   // multilevel input check here when deciding which swarm values to register.
@@ -250,10 +253,11 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
     const int ndim = (nx3 > 1) ? 3 : ((nx2 > 1) ? 2 : 1);
     // Number of matched moments: 2 (mean, variance; uniform kick) or 3 (also the
     // third central moment; piecewise skew uniform kick), i.e. Ito-2 or Ito-3
-    // (parsed as a string as ParameterInput only restricts the values of strings)
-    const int ito_order = std::stoi(pin->GetOrAddString(
-        "tracers", "ito_order", "2", std::vector<std::string>{"2", "3"},
-        "number of displacement moments matched by the Ito tracer kicks"));
+    const int ito_order = pin->GetOrAddInteger(
+        "tracers", "ito_order", 2,
+        "number of displacement moments matched by the Ito tracer kicks");
+    PARTHENON_REQUIRE_THROWS(ito_order == 2 || ito_order == 3,
+                             "tracers/ito_order must be 2 or 3.");
     tracers_pkg->AddParam<>("ito_order", ito_order);
     m = Metadata(
         {Metadata::Cell, Metadata::Derived, Metadata::OneCopy, Metadata::FillGhost},
@@ -377,8 +381,8 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
     // Some tracers can also survive removal if sitting in a cell that fulfill a certain
     // criterion. To activate such feature, removal_exception must be set to true, and a
     // survival criterion must be provided, along with a threshold value (just like in the
-    // injection routine. In such case, the particle's lifetime is extended by another
-    // SWARM_NAME_lifetime, after which the criterion is checked again.
+    // injection routine. In such case, the particle is kept and the criterion is checked
+    // again at every step until it fails.
     const auto removal_enabled =
         pin->GetOrAddBoolean("tracers", swarm_name + "_removal_enabled", false);
     tracers_pkg->AddParam<>(swarm_name + "_removal_enabled", removal_enabled);
@@ -581,6 +585,21 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
   auto tracers_pkg = pmesh->packages.Get("tracers");
 
   auto swarm_names = tracers_pkg->Param<std::vector<std::string>>("swarm_names");
+
+  // Swarms are restored by name, but tracers_offsets and the random draws use the
+  // position in swarm_names, so a restart must keep the same populations in the same
+  // order. Restart files without saved names keep the current ones and pass.
+  const auto &saved_names =
+      tracers_pkg->Param<std::vector<std::string>>("restart_swarm_names");
+  if (saved_names != swarm_names) {
+    std::string saved;
+    for (const auto &name : saved_names) {
+      saved += (saved.empty() ? "" : ", ") + name;
+    }
+    PARTHENON_THROW("tracers/swarm_names must list the same populations, in the same "
+                    "order, as the restart file: " +
+                    saved);
+  }
 
   // Checking if the advection method is Monte Carlo
   auto advection_method = tracers_pkg->Param<AdvectMethod>("advection_method");
