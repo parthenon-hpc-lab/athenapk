@@ -67,7 +67,7 @@ constexpr uint64_t kRollIto = 4;   // Ito kick along x1; x2 and x3 use 5 and 6
 
 // Per-step mean displacement (components 0..ndim-1), its variance (ndim..2ndim-1) and,
 // for Ito-3, its third central moment (2ndim..3ndim-1)
-const std::string ito_moments = "ito_moments";
+constexpr char ito_moments[] = "ito_moments";
 
 // Zero-mean, unit-variance piecewise skew uniform draw with skewness gamma from a
 // uniform r in [0,1) (Moseley et al. 2026, Eqs. 38-39): uniform on [-a_m, 0] and
