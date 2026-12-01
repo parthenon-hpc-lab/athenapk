@@ -20,11 +20,13 @@ add_executable(
         hydro/srcterms/gravitational_field.hpp
         hydro/srcterms/tabular_cooling.hpp
         hydro/srcterms/tabular_cooling.cpp
+        particles/tracers/tracers.cpp
+        particles/tracers/tracers.hpp
+        particles/particles_utils.cpp
+        particles/particles_utils.hpp
         refinement/gradient.cpp
         refinement/other.cpp
         refinement/jeans.cpp
-        tracers/tracers.cpp
-        tracers/tracers.hpp
         utils/few_modes_ft.cpp
         utils/few_modes_ft.hpp
         self_gravity/self_gravity.cpp
