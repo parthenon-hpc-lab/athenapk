@@ -195,10 +195,8 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   // Input files without 'swarm_names' define a single population named "tracers"
   auto swarm_names = pin->GetOrAddVector<std::string>(
       "tracers", "swarm_names", std::vector<std::string>{"tracers"});
-  tracers_pkg->AddParam<>("swarm_names", swarm_names);
   // Overwritten on restart by the names saved in the file (see SeedInitialTracers)
-  tracers_pkg->AddParam<>("restart_swarm_names", swarm_names,
-                          Params::Mutability::Restart);
+  tracers_pkg->AddParam<>("swarm_names", swarm_names, Params::Mutability::Restart);
 
   // Package initialization happens before the Mesh exists, so mirror Mesh's
   // multilevel input check here when deciding which swarm values to register.
@@ -588,12 +586,10 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
 
   // Swarms are restored by name, but tracers_offsets and the random draws use the
   // position in swarm_names, so a restart must keep the same populations in the same
-  // order. Restart files without saved names keep the current ones and pass.
-  const auto &saved_names =
-      tracers_pkg->Param<std::vector<std::string>>("restart_swarm_names");
-  if (saved_names != swarm_names) {
+  // order. Restart files without saved names keep the input's and pass.
+  if (pin->GetVector<std::string>("tracers", "swarm_names") != swarm_names) {
     std::string saved;
-    for (const auto &name : saved_names) {
+    for (const auto &name : swarm_names) {
       saved += (saved.empty() ? "" : ", ") + name;
     }
     PARTHENON_THROW("tracers/swarm_names must list the same populations, in the same "
