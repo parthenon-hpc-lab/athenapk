@@ -19,7 +19,8 @@
 #include "pgen/pgen.hpp"
 #include "tracers/tracers.hpp"
 
-#include "derived/summary_output.hpp"
+#include "output/summary_output.hpp"
+
 // Initialize defaults for package specific callback functions
 namespace Hydro {
 InitPackageDataFun_t ProblemInitPackageData = nullptr;

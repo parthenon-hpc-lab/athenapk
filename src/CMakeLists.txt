@@ -26,8 +26,7 @@ add_executable(
         tracers/tracers.hpp
         utils/few_modes_ft.cpp
         utils/few_modes_ft.hpp
-
-        derived/summary_output.cpp
+        output/summary_output.cpp
 )
 
 add_subdirectory(pgen)

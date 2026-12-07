@@ -248,6 +248,7 @@ void SummaryOutput::WriteOutputFile(Mesh *pm, ParameterInput *pin, SimTime *tm,
                 label += "-" + component_label;
             }
 
+            //I figure == is uncommon enough to act as a delimiter here
             std::fprintf(pfile, ",%s==%s", label.c_str(), mapOp(sv.op).c_str());
 
         }
