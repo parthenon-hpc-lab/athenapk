@@ -810,10 +810,7 @@ void InjectBlob(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt)
 
     auto cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
 
-    const auto fluid = pkg->Param<Fluid>("fluid");
-    // To fix this, we'd just have to account for the magnetic energy in the reduction
-    PARTHENON_REQUIRE(fluid == Fluid::euler,
-                      "Injecting only supported for hydro sims at the moment.");
+    const bool is_mhd = pkg->Param<Fluid>("fluid") == Fluid::glmmhd;
 
     const auto gamma = pkg->Param<Real>("AdiabaticIndex");
 
@@ -829,12 +826,16 @@ void InjectBlob(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt)
           const auto r = Kokkos::sqrt(SQR(x) + SQR(y) + SQR(z));
 
           if (r < radius) {
+            const auto mag_en_density =
+                is_mhd ? 0.5 * (SQR(cons(IB1, k, j, i)) + SQR(cons(IB2, k, j, i)) +
+                                SQR(cons(IB3, k, j, i)))
+                       : 0.0;
             const auto kin_en_density =
                 0.5 *
                 (SQR(cons(IM1, k, j, i)) + SQR(cons(IM2, k, j, i)) +
                  SQR(cons(IM3, k, j, i))) /
                 cons(IDN, k, j, i);
-            auto rho_e = cons(IEN, k, j, i) - kin_en_density;
+            auto rho_e = cons(IEN, k, j, i) - kin_en_density - mag_en_density;
 
             // increase density according to overdensity
             cons(IDN, k, j, i) *= chi;
@@ -844,7 +845,7 @@ void InjectBlob(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt)
             cons(IM3, k, j, i) *= chi;
             // adjust total energy density (using original rho_e translates to an increase
             // of 1/chi in temperature)
-            cons(IEN, k, j, i) = kin_en_density * chi + rho_e;
+            cons(IEN, k, j, i) = kin_en_density * chi + rho_e + mag_en_density;
           }
         });
   }
