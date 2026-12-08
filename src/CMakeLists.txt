@@ -26,12 +26,8 @@ add_executable(
         tracers/tracers.hpp
         utils/few_modes_ft.cpp
         utils/few_modes_ft.hpp
-
-        derived/summary_output.cpp
-        energy_transfer/transfer_output.cpp
-        energy_transfer/spectra_output.cpp
 )
 
 add_subdirectory(pgen)
 
-target_link_libraries(athenaPK PRIVATE parthenon energy_transfer)
+target_link_libraries(athenaPK PRIVATE parthenon)
