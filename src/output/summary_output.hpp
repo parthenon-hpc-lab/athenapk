@@ -1,5 +1,11 @@
-#ifndef DERIVED_SUMMARY_OUTPUT_HPP_
-#define DERIVED_SUMMARY_OUTPUT_HPP_
+#ifndef OUTPUT_SUMMARY_OUTPUT_HPP_
+#define OUTPUT_SUMMARY_OUTPUT_HPP_
+//========================================================================================
+// AthenaPK - a performance portable block structured AMR astrophysical MHD code.
+// Copyright (c) 2020-2026, Athena-Parthenon Collaboration. All rights reserved.
+// Licensed under the BSD 3-Clause License (the "LICENSE").
+//========================================================================================
+
 
 #include <memory>
 #include <string>
@@ -16,17 +22,18 @@ using namespace parthenon;
 
 enum class SummaryOperation {max, min, sum, sqsum, mean, sqmean};
 
-//copied largely from particle_leapfrog example.
+// Defining a custom output defining the SummaryOutput type
 class SummaryOutput : public OutputType {
     public:
-     SummaryOutput(const OutputParameters &oparams, ParameterInput *pin);
-     void WriteOutputFile(Mesh *pm, ParameterInput *pin, SimTime *tm,
-                          const SignalHandler::OutputSignal signal) override;
+        SummaryOutput(const OutputParameters &oparams, ParameterInput *pin);
+        void WriteOutputFile(Mesh *pm, ParameterInput *pin, SimTime *tm,
+                            const SignalHandler::OutputSignal signal) override;
 
     private:
-    std::string prefix_; // output file prefix (block specific)
+        std::string prefix_;  // output file prefix (block specific)
 };
 
+// struct used to hold summary values while outputting.
 struct SummaryValue {
     std::string variable;
     int component;
@@ -34,4 +41,4 @@ struct SummaryValue {
     parthenon::Real value;
 };
 
-#endif // DERIVED_SUMMARY_OUTPUT_HPP_
+#endif  // OUTPUT_SUMMARY_OUTPUT_HPP_

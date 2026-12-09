@@ -59,7 +59,7 @@ int main(int argc, char *argv[]) {
   pman.app_input->ProcessPackages = Hydro::ProcessPackages;
   pman.app_input->PreStepMeshUserWorkInLoop = Hydro::PreStepMeshUserWorkInLoop;
 
-  // Register the custom output type.
+  // Register the custom output types
   pman.app_input->RegisterUserOutput<SummaryOutput>("summary");
 
   const auto problem = pman.pinput->GetOrAddString("job", "problem_id", "unset");
