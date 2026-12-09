@@ -23,7 +23,8 @@ Please update immediately or rebuild AthenaPK with `PARTHENON_DISABLE_SPARSE=OFF
 
 ### Added (new features/APIs/variables/...)
 - [[PR 185]](https://github.com/parthenon-hpc-lab/athenapk/pull/185) Add a script (`scripts/generate_uniform_cooling_table.py`) and reference data (`inputs/cooling_tables/tab13.txt`) to generate Gnat-Sternberg cooling tables from the original CIE data.  Users can use this script to create tables with custom uniform log10 T spacing (default dlogT=0.02) for use with the `TabularCooling` implementation.
-
+- [[PR 199]](https://github.com/parthenon-hpc-lab/athenapk/pull/199) Add a new Summary output type, which provides an easier, less invasive way to get
+summary statistics output from simulation without modifying the existing history output. Currently provides max, min, mean, mean of square, sum, and sum of square.
 ### Changed (changing behavior/API/variables/...)
 
 ### Fixed (not changing behavior/API/variables/...)
