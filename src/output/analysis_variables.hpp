@@ -75,7 +75,7 @@ Real calc_grad(const VariablePack<Real> &prim, const parthenon::Coordinates_t &c
     return (prim(component, k + 1, j, i) - prim(component, k - 1, j, i)) /
            (coords.Xc<3>(k + 1) - coords.Xc<3>(k - 1));
   default:
-    PARTHENON_THROW("Invalid axis supplied.");
+    return -999999999; // Cannot add an error throw here, something odd instead.
   }
 }
 
