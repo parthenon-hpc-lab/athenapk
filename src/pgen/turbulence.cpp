@@ -1,6 +1,6 @@
 //========================================================================================
 // AthenaPK - a performance portable block structured AMR astrophysical MHD code.
-// Copyright (c) 2021-2025, Athena-Parthenon Collaboration. All rights reserved.
+// Copyright (c) 2021-2026, Athena-Parthenon Collaboration. All rights reserved.
 // Licensed under the 3-clause BSD License, see LICENSE file for details
 //========================================================================================
 //! \file turbulence.cpp
@@ -32,7 +32,7 @@
 
 // AthenaPK headers
 #include "../main.hpp"
-#include "../tracers/tracers.hpp"
+#include "../particles/tracers/tracers.hpp"
 #include "../units.hpp"
 #include "../utils/few_modes_ft.hpp"
 #include "utils/error_checking.hpp"
@@ -296,9 +296,7 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
   }
 }
 
-void ProblemInitTracerData(ParameterInput *pin, parthenon::StateDescriptor *tracer_pkg) {
-  const auto swarm_name = tracer_pkg->Param<std::string>("swarm_name");
-
+void ProblemInitTracerData(ParameterInput *pin, parthenon::StateDescriptor *tracers_pkg) {
   // The legacy version (that was already used in sims for paper) was a bad choice as
   // it leaks information from sth problem specific to the tracers package.
   // The following logic is added for compatiblity with existing data (updating options
@@ -362,18 +360,35 @@ void ProblemInitTracerData(ParameterInput *pin, parthenon::StateDescriptor *trac
   }
   parthenon::ParArray1D<int> dncycles_d =
       Kokkos::create_mirror_view_and_copy(parthenon::DevMemSpace(), dncycles_h);
-  tracer_pkg->AddParam("turbulence/n_lookback", n_lookback);
-  tracer_pkg->AddParam("turbulence/dncycles_h", dncycles_h);
-  tracer_pkg->AddParam("turbulence/dncycles_d", dncycles_d);
+  tracers_pkg->AddParam("turbulence/n_lookback", n_lookback);
+  tracers_pkg->AddParam("turbulence/dncycles_h", dncycles_h);
+  tracers_pkg->AddParam("turbulence/dncycles_d", dncycles_d);
+
+  // Getting the population names and assign vars to first one.
+  // If more are desired, the Problem Filling routine also needs an update.
+  const auto swarm_names = tracers_pkg->Param<std::vector<std::string>>("swarm_names");
+  const auto swarm_name = swarm_names.at(0);
+
+  // ProblemFillTracers assumes that the time bins of all particles are identical
+  PARTHENON_REQUIRE_THROWS(
+      !tracers_pkg->Param<bool>(swarm_name + "_injection_enabled"),
+      "Turbulence density history ('n_lookback') does not support dynamic injection "
+      "in tracer population '" +
+          swarm_name + "'.");
+  if (parthenon::Globals::my_rank == 0) {
+    PARTHENON_WARN(
+        "Turbulence pgen: Adding tracer ln(rho) history only to tracer population '" +
+        swarm_name + "'.");
+  }
   // Using a vector to reduce code duplication.
   Metadata vreal_swarmvalue_metadata(
       {Metadata::Real, Metadata::Vector, Metadata::Restart},
       std::vector<int>{n_lookback});
-  tracer_pkg->AddSwarmValue("s", swarm_name, vreal_swarmvalue_metadata);
-  tracer_pkg->AddSwarmValue("sdot", swarm_name, vreal_swarmvalue_metadata);
+  tracers_pkg->AddSwarmValue("s", swarm_name, vreal_swarmvalue_metadata);
+  tracers_pkg->AddSwarmValue("sdot", swarm_name, vreal_swarmvalue_metadata);
   // Timestamps for the lookback entries
-  tracer_pkg->AddParam<>("turbulence/t_lookback", std::vector<Real>(n_lookback),
-                         Params::Mutability::Restart);
+  tracers_pkg->AddParam<>("turbulence/t_lookback", std::vector<Real>(n_lookback),
+                          Params::Mutability::Restart);
 }
 
 // SetPhases is used as InitMeshBlockUserData because phases need to be reset on remeshing
@@ -795,10 +810,7 @@ void InjectBlob(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt)
 
     auto cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
 
-    const auto fluid = pkg->Param<Fluid>("fluid");
-    // To fix this, we'd just have to account for the magnetic energy in the reduction
-    PARTHENON_REQUIRE(fluid == Fluid::euler,
-                      "Injecting only supported for hydro sims at the moment.");
+    const bool is_mhd = pkg->Param<Fluid>("fluid") == Fluid::glmmhd;
 
     const auto gamma = pkg->Param<Real>("AdiabaticIndex");
 
@@ -814,12 +826,16 @@ void InjectBlob(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt)
           const auto r = Kokkos::sqrt(SQR(x) + SQR(y) + SQR(z));
 
           if (r < radius) {
+            const auto mag_en_density =
+                is_mhd ? 0.5 * (SQR(cons(IB1, k, j, i)) + SQR(cons(IB2, k, j, i)) +
+                                SQR(cons(IB3, k, j, i)))
+                       : 0.0;
             const auto kin_en_density =
                 0.5 *
                 (SQR(cons(IM1, k, j, i)) + SQR(cons(IM2, k, j, i)) +
                  SQR(cons(IM3, k, j, i))) /
                 cons(IDN, k, j, i);
-            auto rho_e = cons(IEN, k, j, i) - kin_en_density;
+            auto rho_e = cons(IEN, k, j, i) - kin_en_density - mag_en_density;
 
             // increase density according to overdensity
             cons(IDN, k, j, i) *= chi;
@@ -829,7 +845,7 @@ void InjectBlob(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt)
             cons(IM3, k, j, i) *= chi;
             // adjust total energy density (using original rho_e translates to an increase
             // of 1/chi in temperature)
-            cons(IEN, k, j, i) = kin_en_density * chi + rho_e;
+            cons(IEN, k, j, i) = kin_en_density * chi + rho_e + mag_en_density;
           }
         });
   }
@@ -979,10 +995,14 @@ TaskStatus ProblemFillTracers(MeshData<Real> *md, const parthenon::SimTime &tm,
 
   // Get hydro/mhd fluid vars over all blocks
   const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
+  // Only update first swarm for now. If updated, the init above also needs an update
+  const auto swarm_names = tracers_pkg->Param<std::vector<std::string>>("swarm_names");
+  const auto swarm_name = swarm_names.at(0);
+
   for (int b = 0; b < md->NumBlocks(); b++) {
     auto *pmb = md->GetBlockData(b)->GetBlockPointer();
     auto &sd = pmb->meshblock_data.Get()->GetSwarmData();
-    auto &swarm = sd->Get("tracers");
+    auto &swarm = sd->Get(swarm_name);
 
     // TODO(pgrete) cleanup once get swarm packs (currently in development upstream)
     // pull swarm vars
