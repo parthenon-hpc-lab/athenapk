@@ -109,16 +109,16 @@ inline void RegisterAnalysisVariables(parthenon::StateDescriptor *pkg) {
 
   analysis_variables.push_back(MakeAnalysisVariable(
       "VorticityMagnitude", 1, ANALYSIS_CELL_FUNCTION {
-        auto g1 = calc_grad(prim, coords, k, j, i, gamma, IV3, 1);
-        auto g2 = calc_grad(prim, coords, k, j, i, gamma, IV2, 2);
+        auto g1 = calc_grad(prim, coords, k, j, i, IV3, 1);
+        auto g2 = calc_grad(prim, coords, k, j, i, IV2, 2);
         const auto Vx = g1 - g2;
 
-        g1 = calc_grad(prim, coords, k, j, i, gamma, IV1, 2);
-        g2 = calc_grad(prim, coords, k, j, i, gamma, IV3, 0);
+        g1 = calc_grad(prim, coords, k, j, i, IV1, 2);
+        g2 = calc_grad(prim, coords, k, j, i, IV3, 0);
         const auto Vy = g1 - g2;
 
-        g1 = calc_grad(prim, coords, k, j, i, gamma, IV2, 0);
-        g2 = calc_grad(prim, coords, k, j, i, gamma, IV1, 1);
+        g1 = calc_grad(prim, coords, k, j, i, IV2, 0);
+        g2 = calc_grad(prim, coords, k, j, i, IV1, 1);
         const auto Vz = g1 - g2;
 
         return Kokkos::sqrt(Vx * Vx + Vy * Vy + Vz * Vz);
