@@ -28,6 +28,7 @@ add_executable(
         particles/particles_utils.hpp
         utils/few_modes_ft.cpp
         utils/few_modes_ft.hpp
+        output/summary_output.cpp
 )
 
 add_subdirectory(pgen)
