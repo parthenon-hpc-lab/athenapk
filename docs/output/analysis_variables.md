@@ -10,7 +10,7 @@ One example use case is for in-situ analysis; by defining a complete set of more
 ## Usage
 
 ### Defining New Variables
-New variables are hard-coded into the analysis_variables.hpp header. They are defined within the `RegisterAnalysisVariables` function, and several examples are included to reference.
+New variables are hard-coded into the `src/output/analysis_variables.cpp` file. They are defined within the `RegisterAnalysisVariables` function, and several examples are included to reference.
 
 The general workflow is to use `push_back` to add the result of the `MakeAnalysisVariable` function to the analysis_variables vector, where it is then picked up and added to the list of variables to register.
 
@@ -68,4 +68,4 @@ Once an analysis variable is defined, it can be treated like any other VariableP
 ## Limitations
 - Currently, only variables that can be fully defined by the primitive variables and gamma can be created; other VariablePacks outside of that cannot be accessed.
 
-- Creating a new Analysis Variable requires modifying the `analysis_variables.hpp` header file and recompiling.
+- Creating a new Analysis Variable requires modifying the `analysis_variables.cpp` file and recompiling.
