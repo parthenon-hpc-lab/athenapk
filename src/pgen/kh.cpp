@@ -58,6 +58,11 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
   const auto cons = parthenon::MakePackDescriptor(md, {"cons"}).GetPack(md);
   const auto num_blocks = md->NumBlocks();
 
+  // Adding the passive scalar
+  auto hydro_pkg = pmb->packages.Get("Hydro");
+  const auto nhydro = hydro_pkg->Param<int>("nhydro");
+  const auto nscalars = hydro_pkg->Param<int>("nscalars");
+
   //--- iprob=1. This was the classic, unresolved K-H test.
 
   //--- iprob=2. Uniform density medium moving at +/-vflow seperated by a single shear
@@ -73,15 +78,22 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
         "KHI: iprob2", 0, num_blocks - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
         KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
           const auto &coords = cons.GetCoordinates(b);
+          const Real y = coords.Xc<2>(j);
           cons(b, IDN, k, j, i) = 1.0;
-          cons(b, IM1, k, j, i) = vflow * std::tanh((coords.Xc<2>(j)) / a);
+          cons(b, IM1, k, j, i) = vflow * std::tanh(y / a);
           cons(b, IM2, k, j, i) = amp * std::cos(2.0 * M_PI * coords.Xc<1>(i)) *
-                                  std::exp(-(SQR(coords.Xc<2>(j))) / SQR(sigma));
+                                  std::exp(-SQR(y) / SQR(sigma));
           cons(b, IM3, k, j, i) = 0.0;
           cons(b, IEN, k, j, i) =
               1.0 / gm1 + 0.5 *
                               (SQR(cons(b, IM1, k, j, i)) + SQR(cons(b, IM2, k, j, i))) /
                               cons(b, IDN, k, j, i);
+          // Initialize passive scalars below the shear layer.
+          if (y <= 0.0) {
+            for (int n = nhydro; n < nhydro + nscalars; ++n) {
+              cons(b, n, k, j, i) = 1.0;
+            }
+          }
         });
 
   } else if (iprob == 3) {

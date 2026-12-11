@@ -22,6 +22,8 @@ If the current performance is (significantly) below expectation, one can try to 
 Please update immediately or rebuild AthenaPK with `PARTHENON_DISABLE_SPARSE=OFF` to mitigate the race condition.
 
 ### Added (new features/APIs/variables/...)
+- [[PR 198]](https://github.com/parthenon-hpc-lab/athenapk/pull/198) Add support for injection of cold blobs in MHD sims
+- [[PR 141]](https://github.com/parthenon-hpc-lab/athenapk/pull/141) Major tracer particles features: new advection methods (Monte-Carlo/flux-based and Ito), multiple populations, dynamic injection and removal
 - [[PR 185]](https://github.com/parthenon-hpc-lab/athenapk/pull/185) Add a script (`scripts/generate_uniform_cooling_table.py`) and reference data (`inputs/cooling_tables/tab13.txt`) to generate Gnat-Sternberg cooling tables from the original CIE data.  Users can use this script to create tables with custom uniform log10 T spacing (default dlogT=0.02) for use with the `TabularCooling` implementation.
 
 ### Changed (changing behavior/API/variables/...)
@@ -31,6 +33,7 @@ Please update immediately or rebuild AthenaPK with `PARTHENON_DISABLE_SPARSE=OFF
 - [[PR 172]](https://github.com/parthenon-hpc-lab/athenapk/pull/172) Fixed data race condition in few modes IFT (no practical implication)
 
 ### Infrastructure
+- [[PR 196]](https://github.com/parthenon-hpc-lab/athenapk/pull/196) Use pinned pre-commit hooks for formatting and C++ linting
 - [[PR 192]](https://github.com/parthenon-hpc-lab/athenapk/pull/192) Bump Kokkos to 5.2.2 and `Parthenon` to v26.10
 - [[PR 187]](https://github.com/parthenon-hpc-lab/athenapk/pull/187) Update format check (now works on forks)
 - [[PR 167]](https://github.com/parthenon-hpc-lab/athenapk/pull/167) Bump Kokkos to 5.1.1 and `Parthenon` to upcoming 26.xx version (incl OpenPMD support)
