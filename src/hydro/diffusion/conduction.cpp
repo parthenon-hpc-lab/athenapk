@@ -287,27 +287,30 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
         // clang-format off
         /* Monotonized temperature difference dT/dy */
         const auto dTdy =
-            limiters::lim4(prim(b, IPR, k, j + 1, i    ) / prim(b, IDN, k, j + 1, i    ) -
-                           prim(b, IPR, k, j    , i    ) / prim(b, IDN, k, j    , i    ),
-                           prim(b, IPR, k, j    , i    ) / prim(b, IDN, k, j    , i    ) -
-                           prim(b, IPR, k, j - 1, i    ) / prim(b, IDN, k, j - 1, i    ),
-                           prim(b, IPR, k, j + 1, i - 1) / prim(b, IDN, k, j + 1, i - 1) -
-                           prim(b, IPR, k, j    , i - 1) / prim(b, IDN, k, j    , i - 1),
-                           prim(b, IPR, k, j    , i - 1) / prim(b, IDN, k, j    , i - 1) -
-                           prim(b, IPR, k, j - 1, i - 1) / prim(b, IDN, k, j - 1, i - 1)) /
-            coords.Dxc<2>( k, j, i);
+            limiters::lim4(
+                prim(b, IPR, k, j + 1, i    ) / prim(b, IDN, k, j + 1, i    ) -
+                prim(b, IPR, k, j    , i    ) / prim(b, IDN, k, j    , i    ),
+                prim(b, IPR, k, j    , i    ) / prim(b, IDN, k, j    , i    ) -
+                prim(b, IPR, k, j - 1, i    ) / prim(b, IDN, k, j - 1, i    ),
+                prim(b, IPR, k, j + 1, i - 1) / prim(b, IDN, k, j + 1, i - 1) -
+                prim(b, IPR, k, j    , i - 1) / prim(b, IDN, k, j    , i - 1),
+                prim(b, IPR, k, j    , i - 1) / prim(b, IDN, k, j    , i - 1) -
+                prim(b, IPR, k, j - 1, i - 1) / prim(b, IDN, k, j - 1, i - 1)) /
+            coords.Dxc<2>(k, j, i);
 
         if (ndim >= 3) {
           /* Monotonized temperature difference dT/dz, 3D problem ONLY */
-          dTdz = limiters::lim4(prim(b, IPR, k + 1, j, i    ) / prim(b, IDN, k + 1, j, i    ) -
-                                prim(b, IPR, k    , j, i    ) / prim(b, IDN, k    , j, i    ),
-                                prim(b, IPR, k    , j, i    ) / prim(b, IDN, k    , j, i    ) -
-                                prim(b, IPR, k - 1, j, i    ) / prim(b, IDN, k - 1, j, i    ),
-                                prim(b, IPR, k + 1, j, i - 1) / prim(b, IDN, k + 1, j, i - 1) -
-                                prim(b, IPR, k    , j, i - 1) / prim(b, IDN, k    , j, i - 1),
-                                prim(b, IPR, k    , j, i - 1) / prim(b, IDN, k    , j, i - 1) -
-                                prim(b, IPR, k - 1, j, i - 1) / prim(b, IDN, k - 1, j, i - 1)) /
-                 coords.Dxc<3>( k, j, i);
+          dTdz =
+              limiters::lim4(
+                  prim(b, IPR, k + 1, j, i    ) / prim(b, IDN, k + 1, j, i    ) -
+                  prim(b, IPR, k    , j, i    ) / prim(b, IDN, k    , j, i    ),
+                  prim(b, IPR, k    , j, i    ) / prim(b, IDN, k    , j, i    ) -
+                  prim(b, IPR, k - 1, j, i    ) / prim(b, IDN, k - 1, j, i    ),
+                  prim(b, IPR, k + 1, j, i - 1) / prim(b, IDN, k + 1, j, i - 1) -
+                  prim(b, IPR, k    , j, i - 1) / prim(b, IDN, k    , j, i - 1),
+                  prim(b, IPR, k    , j, i - 1) / prim(b, IDN, k    , j, i - 1) -
+                  prim(b, IPR, k - 1, j, i - 1) / prim(b, IDN, k - 1, j, i - 1)) /
+              coords.Dxc<3>(k, j, i);
         }
         // clang-format on
 
@@ -381,28 +384,30 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
         // clang-format off
         /* Monotonized temperature difference dT/dx */
         const auto dTdx =
-            limiters::lim4(prim(b, IPR, k, j    , i + 1) / prim(b, IDN, k, j    , i + 1) -
-                           prim(b, IPR, k, j    , i    ) / prim(b, IDN, k, j    , i    ),
-                           prim(b, IPR, k, j    , i    ) / prim(b, IDN, k, j    , i    ) -
-                           prim(b, IPR, k, j    , i - 1) / prim(b, IDN, k, j    , i - 1),
-                           prim(b, IPR, k, j - 1, i + 1) / prim(b, IDN, k, j - 1, i + 1) -
-                           prim(b, IPR, k, j - 1, i    ) / prim(b, IDN, k, j - 1, i    ),
-                           prim(b, IPR, k, j - 1, i    ) / prim(b, IDN, k, j - 1, i    ) -
-                           prim(b, IPR, k, j - 1, i - 1) / prim(b, IDN, k, j - 1, i - 1)) /
+            limiters::lim4(
+                prim(b, IPR, k, j    , i + 1) / prim(b, IDN, k, j    , i + 1) -
+                prim(b, IPR, k, j    , i    ) / prim(b, IDN, k, j    , i    ),
+                prim(b, IPR, k, j    , i    ) / prim(b, IDN, k, j    , i    ) -
+                prim(b, IPR, k, j    , i - 1) / prim(b, IDN, k, j    , i - 1),
+                prim(b, IPR, k, j - 1, i + 1) / prim(b, IDN, k, j - 1, i + 1) -
+                prim(b, IPR, k, j - 1, i    ) / prim(b, IDN, k, j - 1, i    ),
+                prim(b, IPR, k, j - 1, i    ) / prim(b, IDN, k, j - 1, i    ) -
+                prim(b, IPR, k, j - 1, i - 1) / prim(b, IDN, k, j - 1, i - 1)) /
             coords.Dxc<1>(k, j, i);
 
         if (ndim >= 3) {
           /* Monotonized temperature difference dT/dz, 3D problem ONLY */
-          dTdz = limiters::lim4(prim(b, IPR, k + 1, j    , i) / prim(b, IDN, k + 1, j    , i) -
-                                prim(b, IPR, k    , j    , i) / prim(b, IDN, k    , j    , i),
-                                prim(b, IPR, k    , j    , i) / prim(b, IDN, k    , j    , i) -
-                                prim(b, IPR, k - 1, j    , i) / prim(b, IDN, k - 1, j    , i),
-                                prim(b, IPR, k + 1, j - 1, i) / prim(b, IDN, k + 1, j - 1, i) -
-                                prim(b, IPR, k    , j - 1, i) / prim(b, IDN, k    , j - 1, i),
-                                prim(b, IPR, k    , j - 1, i) / prim(b, IDN, k    , j - 1, i) -
-                                prim(b, IPR, k - 1, j - 1, i) / prim(b, IDN, k - 1, j - 1, i)) /
-                 coords.Dxc<3>(k, j, i);
-
+          dTdz =
+              limiters::lim4(
+                  prim(b, IPR, k + 1, j    , i) / prim(b, IDN, k + 1, j    , i) -
+                  prim(b, IPR, k    , j    , i) / prim(b, IDN, k    , j    , i),
+                  prim(b, IPR, k    , j    , i) / prim(b, IDN, k    , j    , i) -
+                  prim(b, IPR, k - 1, j    , i) / prim(b, IDN, k - 1, j    , i),
+                  prim(b, IPR, k + 1, j - 1, i) / prim(b, IDN, k + 1, j - 1, i) -
+                  prim(b, IPR, k    , j - 1, i) / prim(b, IDN, k    , j - 1, i),
+                  prim(b, IPR, k    , j - 1, i) / prim(b, IDN, k    , j - 1, i) -
+                  prim(b, IPR, k - 1, j - 1, i) / prim(b, IDN, k - 1, j - 1, i)) /
+              coords.Dxc<3>(k, j, i);
         }
         // clang-format on
 
@@ -470,26 +475,28 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
         // clang-format off
         /* Monotonized temperature difference dT/dx */
         const auto dTdx =
-            limiters::lim4(prim(b, IPR, k    , j, i + 1) / prim(b, IDN, k    , j, i + 1) -
-                           prim(b, IPR, k    , j, i    ) / prim(b, IDN, k    , j, i    ),
-                           prim(b, IPR, k    , j, i    ) / prim(b, IDN, k    , j, i    ) -
-                           prim(b, IPR, k    , j, i - 1) / prim(b, IDN, k    , j, i - 1),
-                           prim(b, IPR, k - 1, j, i + 1) / prim(b, IDN, k - 1, j, i + 1) -
-                           prim(b, IPR, k - 1, j, i    ) / prim(b, IDN, k - 1, j, i    ),
-                           prim(b, IPR, k - 1, j, i    ) / prim(b, IDN, k - 1, j, i    ) -
-                           prim(b, IPR, k - 1, j, i - 1) / prim(b, IDN, k - 1, j, i - 1)) /
+            limiters::lim4(
+                prim(b, IPR, k    , j, i + 1) / prim(b, IDN, k    , j, i + 1) -
+                prim(b, IPR, k    , j, i    ) / prim(b, IDN, k    , j, i    ),
+                prim(b, IPR, k    , j, i    ) / prim(b, IDN, k    , j, i    ) -
+                prim(b, IPR, k    , j, i - 1) / prim(b, IDN, k    , j, i - 1),
+                prim(b, IPR, k - 1, j, i + 1) / prim(b, IDN, k - 1, j, i + 1) -
+                prim(b, IPR, k - 1, j, i    ) / prim(b, IDN, k - 1, j, i    ),
+                prim(b, IPR, k - 1, j, i    ) / prim(b, IDN, k - 1, j, i    ) -
+                prim(b, IPR, k - 1, j, i - 1) / prim(b, IDN, k - 1, j, i - 1)) /
             coords.Dxc<1>(k, j, i);
 
         /* Monotonized temperature difference dT/dy */
         const auto dTdy =
-            limiters::lim4(prim(b, IPR, k    , j + 1, i) / prim(b, IDN, k    , j + 1, i) -
-                           prim(b, IPR, k    , j    , i) / prim(b, IDN, k    , j    , i),
-                           prim(b, IPR, k    , j    , i) / prim(b, IDN, k    , j    , i) -
-                           prim(b, IPR, k    , j - 1, i) / prim(b, IDN, k    , j - 1, i),
-                           prim(b, IPR, k - 1, j + 1, i) / prim(b, IDN, k - 1, j + 1, i) -
-                           prim(b, IPR, k - 1, j    , i) / prim(b, IDN, k - 1, j    , i),
-                           prim(b, IPR, k - 1, j    , i) / prim(b, IDN, k - 1, j    , i) -
-                           prim(b, IPR, k - 1, j - 1, i) / prim(b, IDN, k - 1, j - 1, i)) /
+            limiters::lim4(
+                prim(b, IPR, k    , j + 1, i) / prim(b, IDN, k    , j + 1, i) -
+                prim(b, IPR, k    , j    , i) / prim(b, IDN, k    , j    , i),
+                prim(b, IPR, k    , j    , i) / prim(b, IDN, k    , j    , i) -
+                prim(b, IPR, k    , j - 1, i) / prim(b, IDN, k    , j - 1, i),
+                prim(b, IPR, k - 1, j + 1, i) / prim(b, IDN, k - 1, j + 1, i) -
+                prim(b, IPR, k - 1, j    , i) / prim(b, IDN, k - 1, j    , i),
+                prim(b, IPR, k - 1, j    , i) / prim(b, IDN, k - 1, j    , i) -
+                prim(b, IPR, k - 1, j - 1, i) / prim(b, IDN, k - 1, j - 1, i)) /
             coords.Dxc<2>(k, j, i);
         // clang-format on
 
