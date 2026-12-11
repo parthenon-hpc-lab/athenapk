@@ -11,6 +11,7 @@
 #define BVALS_BOUNDARY_CONDITIONS_APK_HPP_
 
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -71,10 +72,10 @@ void ReflectBC(std::shared_ptr<MeshBlockData<Real>> &mbd, bool coarse) {
   // used for reflections
   const int offset = (2 * ref) + (INNER ? -1 : 1);
 
-  const auto desc = coarse ? parthenon::MakePackDescriptor(mbd.get(), {"cons"}, {},
-                                                           {parthenon::PDOpt::Coarse})
-                           : parthenon::MakePackDescriptor(mbd.get(), {"cons"});
-  const auto cons = desc.GetPack(mbd.get());
+  const auto opts = coarse ? std::set<parthenon::PDOpt>{parthenon::PDOpt::Coarse}
+                           : std::set<parthenon::PDOpt>{};
+  const auto cons =
+      parthenon::MakePackDescriptor(mbd.get(), {"cons"}, {}, opts).GetPack(mbd.get());
   const bool fine = false; // no usage of fine fields in AthenaPK for now
 
   const auto nv = IndexRange{0, cons.GetUpperBoundHost(0)};

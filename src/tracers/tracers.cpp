@@ -217,9 +217,6 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, const Real dt) {
   pmb->par_for(
       "Advect Tracers", 0, max_active_index, KOKKOS_LAMBDA(const int n) {
         if (swarm_d.IsActive(n)) {
-          int k, j, i;
-          swarm_d.Xtoijk(x(n), y(n), z(n), i, j, k);
-
           // RK2/Heun's method (as the default in Flash)
           // https://flash.rochester.edu/site/flashcode/user_support/flash4_ug_4p62/node130.html#SECTION06813000000000000000
           // Intermediate position and velocities
@@ -296,10 +293,6 @@ TaskStatus FillTracers(MeshData<Real> *md, parthenon::SimTime &tm) {
     pmb->par_for(
         "Fill Tracers", 0, max_active_index, KOKKOS_LAMBDA(const int n) {
           if (swarm_d.IsActive(n)) {
-            int k, j, i;
-            swarm_d.Xtoijk(x(n), y(n), z(n), i, j, k);
-
-            // TODO(pgrete) Interpolate
             rho(n) = LCInterp::Do(b, x(n), y(n), z(n), prim, IDN);
             vel_x(n) = LCInterp::Do(b, x(n), y(n), z(n), prim, IV1);
             vel_y(n) = LCInterp::Do(b, x(n), y(n), z(n), prim, IV2);

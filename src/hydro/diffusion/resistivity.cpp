@@ -95,10 +95,9 @@ void OhmicDiffFluxIsoFixed(MeshData<Real> *md) {
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
-  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
-  const auto cons = parthenon::MakePackDescriptor(md, {".*"}, {true}, flags_ind,
-                                                  {parthenon::PDOpt::WithFluxes})
-                        .GetPack(md);
+  const auto cons =
+      parthenon::MakePackDescriptor(md, {"cons"}, {}, {parthenon::PDOpt::WithFluxes})
+          .GetPack(md);
   auto hydro_pkg = pmb->packages.Get("Hydro");
 
   const auto prim = parthenon::MakePackDescriptor(md, {"prim"}).GetPack(md);

@@ -994,8 +994,7 @@ TaskStatus CalculateFluxesTight(std::shared_ptr<MeshData<Real>> &md) {
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
-  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
-  const auto cons = parthenon::MakePackDescriptor(md.get(), {".*"}, {true}, flags_ind,
+  const auto cons = parthenon::MakePackDescriptor(md.get(), {"cons"}, {},
                                                   {parthenon::PDOpt::WithFluxes})
                         .GetPack(md.get());
   auto pkg = pmb->packages.Get("Hydro");
@@ -1048,8 +1047,7 @@ TaskStatus CalculateFluxes(std::shared_ptr<MeshData<Real>> &md) {
       jl = jb.s - 1, ju = jb.e + 1, kl = kb.s - 1, ku = kb.e + 1;
   }
 
-  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
-  const auto cons = parthenon::MakePackDescriptor(md.get(), {".*"}, {true}, flags_ind,
+  const auto cons = parthenon::MakePackDescriptor(md.get(), {"cons"}, {},
                                                   {parthenon::PDOpt::WithFluxes})
                         .GetPack(md.get());
   auto pkg = pmb->packages.Get("Hydro");
@@ -1244,14 +1242,11 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
-  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
-  const auto u0_cons = parthenon::MakePackDescriptor(u0_data, {".*"}, {true}, flags_ind,
-                                                     {parthenon::PDOpt::WithFluxes})
-                           .GetPack(u0_data);
+  const auto u0_cons =
+      parthenon::MakePackDescriptor(u0_data, {"cons"}, {}, {parthenon::PDOpt::WithFluxes})
+          .GetPack(u0_data);
   const auto u0_prim = parthenon::MakePackDescriptor(u0_data, {"prim"}).GetPack(u0_data);
-  const auto u1_cons = parthenon::MakePackDescriptor(u1_data, {".*"}, {true}, flags_ind,
-                                                     {parthenon::PDOpt::WithFluxes})
-                           .GetPack(u1_data);
+  const auto u1_cons = parthenon::MakePackDescriptor(u1_data, {"cons"}).GetPack(u1_data);
   auto pkg = pmb->packages.Get("Hydro");
 
   const auto &eos =

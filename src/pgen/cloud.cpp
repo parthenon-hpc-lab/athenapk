@@ -21,6 +21,7 @@
 #include <parthenon/driver.hpp>
 #include <parthenon/package.hpp>
 #include <random>
+#include <set>
 #include <sstream>
 
 // AthenaPK headers
@@ -218,10 +219,10 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
 
 void InflowWindX2(std::shared_ptr<MeshBlockData<Real>> &mbd, bool coarse) {
   auto pmb = mbd->GetBlockPointer();
-  const auto desc = coarse ? parthenon::MakePackDescriptor(mbd.get(), {"cons"}, {},
-                                                           {parthenon::PDOpt::Coarse})
-                           : parthenon::MakePackDescriptor(mbd.get(), {"cons"});
-  const auto cons = desc.GetPack(mbd.get());
+  const auto opts = coarse ? std::set<parthenon::PDOpt>{parthenon::PDOpt::Coarse}
+                           : std::set<parthenon::PDOpt>{};
+  const auto cons =
+      parthenon::MakePackDescriptor(mbd.get(), {"cons"}, {}, opts).GetPack(mbd.get());
   // TODO(pgrete) Add par_for_bndry to Parthenon without requiring nb
   const auto nb = IndexRange{0, 0};
   const auto rho_wind_ = rho_wind;
