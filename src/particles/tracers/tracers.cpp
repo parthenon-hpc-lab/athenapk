@@ -36,6 +36,7 @@
 #include "bvals/boundary_conditions.hpp"
 #include "interface/metadata.hpp"
 #include "kokkos_abstraction.hpp"
+#include "pack/sparse_pack/make_pack_descriptor.hpp"
 #include "parthenon_array_generic.hpp"
 #include "utils/error_checking.hpp"
 #include "utils/interpolation.hpp"
@@ -839,8 +840,11 @@ TaskStatus AccumulateMassFluxes(MeshData<Real> *md, const Real gam0, const Real 
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
-  const auto &cons_pack = md->PackVariablesAndFluxes(std::vector<std::string>{"cons"});
-  auto Mflux_pack = md->PackVariables(std::vector<std::string>{"step_mass_flux"});
+  const auto cons_pack =
+      parthenon::MakePackDescriptor(md, {"cons"}, {}, {parthenon::PDOpt::WithFluxes})
+          .GetPack(md);
+  const auto Mflux_pack =
+      parthenon::MakePackDescriptor(md, {"step_mass_flux"}).GetPack(md);
   const int ndim = pmb->pmy_mesh->ndim;
 
   // One loop per direction over its faces, i.e. one more along that direction
@@ -848,9 +852,9 @@ TaskStatus AccumulateMassFluxes(MeshData<Real> *md, const Real gam0, const Real 
     const int di = (d == 0), dj = (d == 1), dk = (d == 2);
     parthenon::par_for(
         DEFAULT_LOOP_PATTERN, "AccumulateMassFluxes", parthenon::DevExecSpace(), 0,
-        cons_pack.GetDim(5) - 1, kb.s, kb.e + dk, jb.s, jb.e + dj, ib.s, ib.e + di,
+        cons_pack.GetNBlocks() - 1, kb.s, kb.e + dk, jb.s, jb.e + dj, ib.s, ib.e + di,
         KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
-          const Real flux = cons_pack(b).flux(X1DIR + d, IDN, k, j, i);
+          const Real flux = cons_pack.flux(b, X1DIR + d, IDN, k, j, i);
           Real &acc = Mflux_pack(b, d, k, j, i);
           acc = (gam0 == 0.0) ? beta * flux : gam0 * acc + beta * flux;
         });
@@ -871,18 +875,19 @@ TaskStatus ComputeItoMoments(MeshData<Real> *md, parthenon::SimTime &tm) {
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
-  const auto &Mflux_pack = md->PackVariables(std::vector<std::string>{"step_mass_flux"});
-  const auto &Mcell_pack = md->PackVariables(std::vector<std::string>{"M_cell"});
-  auto moments_pack = md->PackVariables(std::vector<std::string>{ito_moments});
+  const auto Mflux_pack =
+      parthenon::MakePackDescriptor(md, {"step_mass_flux"}).GetPack(md);
+  const auto Mcell_pack = parthenon::MakePackDescriptor(md, {"M_cell"}).GetPack(md);
+  const auto moments_pack = parthenon::MakePackDescriptor(md, {ito_moments}).GetPack(md);
   const int ndim = pmb->pmy_mesh->ndim;
   const Real dt = tm.dt;
   const bool third = pmb->packages.Get("tracers")->Param<int>("ito_order") == 3;
 
   parthenon::par_for(
       DEFAULT_LOOP_PATTERN, "ComputeItoMoments", parthenon::DevExecSpace(), 0,
-      Mflux_pack.GetDim(5) - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+      Mflux_pack.GetNBlocks() - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
       KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
-        const auto &coords = Mflux_pack.GetCoords(b);
+        const auto &coords = Mflux_pack.GetCoordinates(b);
         const Real Mi = Mcell_pack(b, 0, k, j, i);
         const Real dx[3] = {coords.Dxc<1>(k, j, i), coords.Dxc<2>(k, j, i),
                             coords.Dxc<3>(k, j, i)};
@@ -979,21 +984,21 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
   auto swarm_names = tracers_pkg->Param<std::vector<std::string>>("swarm_names");
 
   // Get meshblock data
-  const auto &prim_pack = mbd->PackVariables(std::vector<std::string>{"prim"});
+  const auto prim_pack = parthenon::MakePackDescriptor(mbd, {"prim"}).GetPack(mbd);
   const auto &coords = pmb->coords;
   // For Monte Carlo method (if needed)
-  auto Mcell_pack = parthenon::VariablePack<parthenon::Real>{};
-  auto Mflux_pack = parthenon::VariablePack<parthenon::Real>{};
+  parthenon::SparsePack<> Mcell_pack;
+  parthenon::SparsePack<> Mflux_pack;
   if (advection_method == AdvectMethod::MonteCarlo) {
-    Mcell_pack = mbd->PackVariables(std::vector<std::string>{"M_cell"});
-    Mflux_pack = mbd->PackVariables(std::vector<std::string>{"step_mass_flux"});
+    Mcell_pack = parthenon::MakePackDescriptor(mbd, {"M_cell"}).GetPack(mbd);
+    Mflux_pack = parthenon::MakePackDescriptor(mbd, {"step_mass_flux"}).GetPack(mbd);
   }
   // For Ito method (if needed), with ghosts from this step's exchange
-  auto ito_pack = parthenon::VariablePack<parthenon::Real>{};
+  parthenon::SparsePack<> ito_pack;
   bool ito_third = false;
   if (advection_method == AdvectMethod::Ito) {
     ito_third = tracers_pkg->Param<int>("ito_order") == 3;
-    ito_pack = mbd->PackVariables(std::vector<std::string>{ito_moments});
+    ito_pack = parthenon::MakePackDescriptor(mbd, {ito_moments}).GetPack(mbd);
   }
 
   auto dt = tm.dt;
@@ -1063,7 +1068,7 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
               int k, j, i;
               swarm_d.Xtoijk(x(n), y(n), z(n), i, j, k);
 
-              const Real Mi = Mcell_pack(0, k, j, i); // current cell mass
+              const Real Mi = Mcell_pack(0, 0, k, j, i); // current cell mass
 
               // Face areas are direction-specific (area_x = dy*dz, etc.), not a
               // single dx^2 -- and dz is the real z-extent (matching M_cell's
@@ -1078,17 +1083,19 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
               // The step's mass fluxes (see AccumulateMassFluxes): the flux arrays
               // only hold the last stage, and a final RKL2 step resets them.
               const Real dM_xp =
-                  Kokkos::fmax(Mflux_pack(0, k, j, i + 1) * area_x * dt, 0.0);
-              const Real dM_xm = Kokkos::fmax(-Mflux_pack(0, k, j, i) * area_x * dt, 0.0);
+                  Kokkos::fmax(Mflux_pack(0, 0, k, j, i + 1) * area_x * dt, 0.0);
+              const Real dM_xm =
+                  Kokkos::fmax(-Mflux_pack(0, 0, k, j, i) * area_x * dt, 0.0);
               const Real dM_yp =
-                  Kokkos::fmax(Mflux_pack(1, k, j + 1, i) * area_y * dt, 0.0);
-              const Real dM_ym = Kokkos::fmax(-Mflux_pack(1, k, j, i) * area_y * dt, 0.0);
+                  Kokkos::fmax(Mflux_pack(0, 1, k, j + 1, i) * area_y * dt, 0.0);
+              const Real dM_ym =
+                  Kokkos::fmax(-Mflux_pack(0, 1, k, j, i) * area_y * dt, 0.0);
               // z-direction fluxes only exist in 3D; in 2D there is no k+/-1
               // neighbor to draw a face flux from.
               Real dM_zp = 0.0, dM_zm = 0.0;
               if (ndim == 3) {
-                dM_zp = Kokkos::fmax(Mflux_pack(2, k + 1, j, i) * area_z * dt, 0.0);
-                dM_zm = Kokkos::fmax(-Mflux_pack(2, k, j, i) * area_z * dt, 0.0);
+                dM_zp = Kokkos::fmax(Mflux_pack(0, 2, k + 1, j, i) * area_z * dt, 0.0);
+                dM_zm = Kokkos::fmax(-Mflux_pack(0, 2, k, j, i) * area_z * dt, 0.0);
               }
 
               // Total outgoing flux (Delta M)
@@ -1330,7 +1337,7 @@ TaskStatus FillTracers(MeshData<Real> *md, parthenon::SimTime &tm) {
 
   // Get hydro/mhd fluid vars over all blocks
   auto nhydro = hydro_pkg->Param<int>("nhydro");
-  const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
+  const auto prim_pack = parthenon::MakePackDescriptor(md, {"prim"}).GetPack(md);
 
   for (int b = 0; b < md->NumBlocks(); b++) {
     auto *pmb = md->GetBlockData(b)->GetBlockPointer();

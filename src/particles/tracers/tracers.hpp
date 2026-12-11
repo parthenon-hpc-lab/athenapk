@@ -133,12 +133,13 @@ AddParticleDerivatives(const Pack &prim, const int b, const Real x, const Real y
                        const bool pressure, const bool velocity, const bool magnetic,
                        TracerDerivatives &d) {
   namespace lin = parthenon::interpolation::cent::linear;
-  const auto &coords = prim.GetCoords(b);
+  const auto &coords = prim.GetCoordinates(b);
+  const auto &density = prim(b, IDN);
   int ix[3] = {0, 0, 0};
   parthenon::interpolation::weights_t w[3] = {{1.0, 0.0}, {1.0, 0.0}, {1.0, 0.0}};
-  lin::GetWeights<X1DIR>(x, prim.GetDim(1), coords, ix[0], w[0]);
-  if (ndim > 1) lin::GetWeights<X2DIR>(y, prim.GetDim(2), coords, ix[1], w[1]);
-  if (ndim > 2) lin::GetWeights<X3DIR>(z, prim.GetDim(3), coords, ix[2], w[2]);
+  lin::GetWeights<X1DIR>(x, density.GetDim(1), coords, ix[0], w[0]);
+  if (ndim > 1) lin::GetWeights<X2DIR>(y, density.GetDim(2), coords, ix[1], w[1]);
+  if (ndim > 2) lin::GetWeights<X3DIR>(z, density.GetDim(3), coords, ix[2], w[2]);
   for (int c = 0; c < 2; ++c) {
     for (int bb = 0; bb < 2; ++bb) {
       for (int a = 0; a < 2; ++a) {
