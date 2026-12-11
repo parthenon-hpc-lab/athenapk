@@ -122,26 +122,27 @@ ParticlesCriterion::Jet: the thresholds default to a disabled (never-true) regio
 and jet_coords to an untilted, non-precessing z-axis.
 =============================================================================== */
 
-template <typename View4D>
+template <typename Pack>
 KOKKOS_INLINE_FUNCTION bool
-EvaluateCriterion(ParticlesCriterion crit, View4D prim, const Coordinates_t &coords,
-                  const int k, const int j, const int i, const Real threshold,
-                  const Real mbar_over_kb, const int ndim, const Real jet_radius = -1.0,
-                  const Real jet_offset = -1.0, const Real jet_thickness = -1.0,
+EvaluateCriterion(ParticlesCriterion crit, const Pack &prim, const Coordinates_t &coords,
+                  const int b, const int k, const int j, const int i,
+                  const Real threshold, const Real mbar_over_kb, const int ndim,
+                  const Real jet_radius = -1.0, const Real jet_offset = -1.0,
+                  const Real jet_thickness = -1.0,
                   const cluster::JetCoords &jet_coords = cluster::JetCoords(0.0, 0.0)) {
 
   switch (crit) {
   case ParticlesCriterion::DensityAbove:
-    return prim(IDN, k, j, i) > threshold;
+    return prim(b, IDN, k, j, i) > threshold;
 
   case ParticlesCriterion::DensityBelow:
-    return prim(IDN, k, j, i) < threshold;
+    return prim(b, IDN, k, j, i) < threshold;
 
   case ParticlesCriterion::TemperatureBelow:
-    return mbar_over_kb * prim(IPR, k, j, i) / prim(IDN, k, j, i) < threshold;
+    return mbar_over_kb * prim(b, IPR, k, j, i) / prim(b, IDN, k, j, i) < threshold;
 
   case ParticlesCriterion::TemperatureAbove:
-    return mbar_over_kb * prim(IPR, k, j, i) / prim(IDN, k, j, i) > threshold;
+    return mbar_over_kb * prim(b, IPR, k, j, i) / prim(b, IDN, k, j, i) > threshold;
 
   case ParticlesCriterion::Jet: {
     // Cylindrical shell around jet_coords' (possibly tilted/precessing) axis,

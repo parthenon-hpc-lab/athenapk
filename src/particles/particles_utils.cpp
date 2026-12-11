@@ -27,6 +27,7 @@
 // Parthenon headers
 #include "basic_types.hpp"
 #include "kokkos_abstraction.hpp"
+#include "pack/sparse_pack/make_pack_descriptor.hpp"
 #include "parthenon_array_generic.hpp"
 #include "utils/error_checking.hpp"
 #include <parthenon/package.hpp>
@@ -62,7 +63,7 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
   auto *pmb = mbd->GetParentPointer();
   auto *pmesh = pmb->pmy_mesh;
   auto &coords = pmb->coords;
-  auto &prim = mbd->PackVariables(std::vector<std::string>{"prim"});
+  const auto prim = parthenon::MakePackDescriptor(mbd, {"prim"}).GetPack(mbd);
   auto &sd = pmb->meshblock_data.Get()->GetSwarmData();
   // Get meshblock data
   auto particles_pkg = pmb->packages.Get(pkg_name);
@@ -165,7 +166,7 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
     pmb->par_reduce(
         "InjectParticles::FindCells", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
         KOKKOS_LAMBDA(const int k, const int j, const int i, int &lnpart) {
-          if (EvaluateCriterion(injection_criterion, prim, coords, k, j, i,
+          if (EvaluateCriterion(injection_criterion, prim, coords, 0, k, j, i,
                                 injection_threshold, mbar_over_kb, ndim, jet_radius,
                                 jet_offset, jet_thickness, jet_coords)) {
 
@@ -234,7 +235,7 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
           const int j = jb.s + (n / ni) % nj;
           const int i = ib.s + n % ni;
 
-          if (EvaluateCriterion(injection_criterion, prim, coords, k, j, i,
+          if (EvaluateCriterion(injection_criterion, prim, coords, 0, k, j, i,
                                 injection_threshold, mbar_over_kb, ndim, jet_radius,
                                 jet_offset, jet_thickness, jet_coords)) {
 
@@ -268,9 +269,9 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
 
                 // Cell-centered sample, exact since the particle sits at (i, j, k)'s
                 // center; matches FillTracers' non-interpolated (Monte Carlo) branch.
-                vel_x(swarm_idx) = prim(IV1, k, j, i);
-                vel_y(swarm_idx) = prim(IV2, k, j, i);
-                if (ndim == 3) vel_z(swarm_idx) = prim(IV3, k, j, i);
+                vel_x(swarm_idx) = prim(0, IV1, k, j, i);
+                vel_y(swarm_idx) = prim(0, IV2, k, j, i);
+                if (ndim == 3) vel_z(swarm_idx) = prim(0, IV3, k, j, i);
                 if (trace_level) level(swarm_idx) = block_level;
               }
               n_before += 1;
@@ -305,7 +306,7 @@ TaskStatus RemoveParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
                            const std::string &pkg_name) {
   auto *pmb = mbd->GetParentPointer();
   auto &coords = pmb->coords;
-  auto &prim = mbd->PackVariables(std::vector<std::string>{"prim"});
+  const auto prim = parthenon::MakePackDescriptor(mbd, {"prim"}).GetPack(mbd);
   auto ndim = pmb->pmy_mesh->ndim;
   auto hydro_pkg = pmb->packages.Get("Hydro");
   // Getting variable required for temperature
@@ -375,7 +376,7 @@ TaskStatus RemoveParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
 
                 if (removal_exception) {
                   keep_particle = EvaluateCriterion(
-                      removal_exception_criterion, prim, coords, k, j, i,
+                      removal_exception_criterion, prim, coords, 0, k, j, i,
                       removal_exception_threshold, mbar_over_kb, ndim);
                 }
 

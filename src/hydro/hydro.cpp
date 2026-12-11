@@ -1040,16 +1040,15 @@ TaskStatus FillTracerMCell(MeshData<Real> *md) {
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
-  const auto &cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
-  auto M_cell = md->PackVariables(std::vector<std::string>{"M_cell"});
+  const auto cons = parthenon::MakePackDescriptor(md, {"cons"}).GetPack(md);
+  const auto M_cell = parthenon::MakePackDescriptor(md, {"M_cell"}).GetPack(md);
 
   parthenon::par_for(
       DEFAULT_LOOP_PATTERN, "Fill tracer M_cell", parthenon::DevExecSpace(), 0,
-      cons_pack.GetDim(5) - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+      cons.GetNBlocks() - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
       KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
-        const auto &cons = cons_pack(b);
-        const auto &coords = cons_pack.GetCoords(b);
-        M_cell(b, 0, k, j, i) = cons(IDN, k, j, i) * coords.Volume<TE::CC>(k, j, i);
+        const auto &coords = cons.GetCoordinates(b);
+        M_cell(b, 0, k, j, i) = cons(b, IDN, k, j, i) * coords.Volume<TE::CC>(k, j, i);
       });
 
   return TaskStatus::complete;

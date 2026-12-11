@@ -828,8 +828,8 @@ void InjectBlob(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt)
 
           if (r < radius) {
             const auto mag_en_density =
-                is_mhd ? 0.5 * (SQR(cons(IB1, k, j, i)) + SQR(cons(IB2, k, j, i)) +
-                                SQR(cons(IB3, k, j, i)))
+                is_mhd ? 0.5 * (SQR(cons(b, IB1, k, j, i)) + SQR(cons(b, IB2, k, j, i)) +
+                                SQR(cons(b, IB3, k, j, i)))
                        : 0.0;
             const auto kin_en_density =
                 0.5 *
