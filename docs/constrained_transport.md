@@ -256,16 +256,12 @@ not an independently sampled analytic point field. Error files append a row on
 every run: remove or isolate the exact error file before a convergence sequence.
 Formal convergence is expected for smooth waves, not for the nonsmooth loop edge.
 
-## Building and validation
+## Validation
 
-See [the validation guide](ct_validation.md) for step-by-step CPU/MPI/GPU builds,
-native test execution, persistent summaries, interpretation, measured runtimes,
-GLM compatibility checks, and optional extended manual checks. The guide records
-the fresh automated results from 2026-11-03 and separates them from the optional
-CPAW restart exercise, which matched final time, hierarchy and fields exactly.
-Other checkouts and
-environments need their own validation; a failed or incomplete automated check
-must not be presented as passed.
+See [the validation guide](ct_validation.md) for CPU/MPI/GPU test commands,
+available checks, summary interpretation, and recorded results with approximate
+runtimes. It includes the selected GLM compatibility tests. Other checkouts and
+environments need their own validation; failed or incomplete checks are not passes.
 
 ## References and provenance
 

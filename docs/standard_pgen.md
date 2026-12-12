@@ -10,7 +10,7 @@ implementations. The wave generators include 1D CT initialization; other
 examples are multidimensional. See [the CT guide](constrained_transport.md)
 for deck variants, initialization/refinement details, diagnostic definitions,
 and reproducible commands. Legacy GLM field-loop, CPAW and OT input paths remain available.
-See [validation](ct_validation.md) for builds, test commands and summaries.
+See [validation](ct_validation.md) for test commands, summaries and reference runtimes.
 
 ## Hydro and MHD linear waves
 

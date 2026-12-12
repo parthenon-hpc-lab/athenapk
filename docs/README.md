@@ -17,7 +17,7 @@ The documentation currently includes
 - [Units](units.md)
 - [Standard problem generators](standard_pgen.md)
 - [Second-order constrained transport: solvers, initialization, refinement, and examples](constrained_transport.md)
-- [Building and validating constrained transport and GLM compatibility](ct_validation.md)
+- [Running constrained transport and GLM validation tests](ct_validation.md)
 - Detailed descriptions of more complex problem generators
   - [Galaxy Cluster and Cluster-like Problem Setup](cluster.md)
   - [Driven turbulence](turbulence.md)
