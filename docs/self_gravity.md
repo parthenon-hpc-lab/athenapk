@@ -86,7 +86,7 @@ multigrid = true          # required by the GMG-preconditioned solver
 
 <self_gravity>
 solver         = multigrid  # "none" (default) disables self-gravity
-four_pi_G      = 1.0        # value of 4*pi*G in code units
+# four_pi_G   = 1.0        # optional code-unit value for runs without <units>
 use_swindle    = true       # subtract mean density (default: true iff fully periodic)
 
 # Gravity boundary conditions, per face (ix1_bc/ox1_bc/.../ix3_bc/ox3_bc).
@@ -106,10 +106,14 @@ relative_residual_tolerance  = 1.0e-6
 
 ### The gravitational constant
 
-The solver works entirely in code units: `self_gravity/four_pi_G` is the value of
-$4\pi G$ in those units. The default `1.0` is the usual normalization of the Jeans and
-Bonnor-Ebert setups; a problem posed in physical units simply passes the corresponding
-code-unit value.
+With a [`<units>` block](units.md), AthenaPK computes the gravitational constant once
+at startup. For code length, mass, and time scales $L_0$, $M_0$, and $T_0$ in CGS,
+the Poisson equation uses $4\pi G_{\mathrm{CGS}} M_0 T_0^2 / L_0^3$.
+If `self_gravity/four_pi_G` is also present, it must agree within a relative tolerance
+of $10^{-6}$. The solver uses the value derived from the units block.
+
+Without a units block, set `self_gravity/four_pi_G` directly in code units.
+It defaults to `1.0`, the normalization used by the Jeans and Bonnor–Ebert examples.
 
 ### Input parameters
 
@@ -117,7 +121,7 @@ code-unit value.
 |-------|-----------|---------|---------|
 | `<self_gravity>` | `solver` | `none` | Poisson solver. `multigrid` enables self-gravity via the GMG infrastructure; `none` disables the package. |
 | `<parthenon/mesh>` | `multigrid` | `false` | Must be `true`; enables the GMG hierarchy. |
-| `<self_gravity>` | `four_pi_G` | `1.0` | Value of $4\pi G$ in code units. |
+| `<self_gravity>` | `four_pi_G` | Derived from `<units>` or `1.0` | Value of $4\pi G$ in code units. An explicit value must match the units-derived value when both are supplied. |
 | `<self_gravity>` | `use_swindle` | periodic? | Subtract the mean density from the RHS. Defaults to `true` for a fully periodic domain, `false` otherwise. |
 | `<self_gravity>` | `{i,o}x{1,2,3}_bc` | `default` | Per-face gravity BC. `default` follows the hydro BC; `zero` = homogeneous Dirichlet. |
 | `<self_gravity>` | `packed_bc` | `true` | Apply the `zero`/`neumann` $\phi$ BCs to a whole `MeshData` in one kernel per face during the solve (large GPU launch-latency saving at deep AMR; bit-identical to the per-block path). Automatically falls back to the per-block path for any other face type. |

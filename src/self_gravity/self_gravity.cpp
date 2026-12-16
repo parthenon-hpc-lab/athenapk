@@ -22,8 +22,13 @@
 //!        source term. Ported from Artemis (LANL).
 
 // C++ headers
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <iomanip>
+#include <limits>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -39,6 +44,7 @@
 
 // AthenaPK headers
 #include "../main.hpp" // for IDN
+#include "../units.hpp"
 #include "poisson_equation.hpp"
 #include "self_gravity.hpp"
 
@@ -104,11 +110,44 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
                                 "Set it in your input file.");
 
   // --- 4 pi G ----------------------------------------------------------------
-  // 4*pi*G in code units. Nothing in the package converts units, so it is up to the
-  // input file to set the value that matches the units of the problem. The default 1
-  // is what the Jeans and collapse_be setups use.
-  const Real four_pi_G = pin->GetOrAddReal(block_name, "four_pi_G", 1.0);
-  PARTHENON_REQUIRE_THROWS(four_pi_G > 0.0, "self_gravity/four_pi_G must be positive.");
+  // Keep the unitless default out of the input so a restart can distinguish it
+  // from an explicit value. Older checkpoints may contain the inserted default.
+  const bool has_input_four_pi_G =
+      pin->DoesParameterExist(block_name, "four_pi_G") &&
+      pin->GetComment(block_name, "four_pi_G") != "# Default value added at run time";
+  const Real input_four_pi_G =
+      has_input_four_pi_G ? pin->GetReal(block_name, "four_pi_G") : 1.0;
+  const auto positive_finite = [](Real value) {
+    return std::isfinite(value) && value > 0.0;
+  };
+  PARTHENON_REQUIRE_THROWS(positive_finite(input_four_pi_G),
+                           "self_gravity/four_pi_G must be positive and finite.");
+
+  Real four_pi_G = input_four_pi_G;
+  if (pin->DoesBlockExist("units")) {
+    const Units units(pin);
+    PARTHENON_REQUIRE_THROWS(
+        positive_finite(units.code_length_cgs()) &&
+            positive_finite(units.code_mass_cgs()) &&
+            positive_finite(units.code_time_cgs()),
+        "Self-gravity requires positive, finite <units> length, mass, and time scales.");
+
+    four_pi_G = 4.0 * M_PI * units.gravitational_constant();
+    PARTHENON_REQUIRE_THROWS(
+        positive_finite(four_pi_G),
+        "<units> must yield a positive, finite 4*pi*G in code units.");
+    constexpr Real relative_tolerance = 1.0e-6;
+    if (has_input_four_pi_G &&
+        std::abs(input_four_pi_G - four_pi_G) >
+            relative_tolerance * std::max(input_four_pi_G, four_pi_G)) {
+      std::ostringstream message;
+      message << std::setprecision(std::numeric_limits<Real>::max_digits10)
+              << "self_gravity/four_pi_G = " << input_four_pi_G
+              << " disagrees with 4*pi*G derived from <units> = " << four_pi_G
+              << " in code units. Remove self_gravity/four_pi_G or make it match.";
+      PARTHENON_THROW(message.str());
+    }
+  }
   pkg->AddParam("four_pi_G", four_pi_G);
 
   // --- Jeans swindle ---------------------------------------------------------

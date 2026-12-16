@@ -53,7 +53,7 @@ reconstruction = plm
 
 <self_gravity>
 solver         = multigrid
-four_pi_G      = 1.0
+# Without a <units> block, four_pi_G defaults to 1.
 use_swindle    = true
 
 <self_gravity/multigrid_solver_params>
