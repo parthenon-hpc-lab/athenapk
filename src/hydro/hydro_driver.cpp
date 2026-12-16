@@ -566,6 +566,7 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
     // included, so they get one exchange of their own, alongside hydro's.
     if (stage == integrator->nstages && ito_tracers) {
       auto &mu0_ito = Tracers::ItoExchangeData(mu0);
+      const auto any = parthenon::BoundaryType::any;
       auto start_ito = tl.AddTask(none, parthenon::StartReceiveBoundBufs<any>, mu0_ito);
       auto ito_moments =
           tl.AddTask(mass_fluxes, Tracers::ComputeItoMoments, mu0.get(), tm);
