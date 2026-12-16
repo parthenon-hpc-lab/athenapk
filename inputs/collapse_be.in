@@ -92,7 +92,7 @@ preconditioner               = Multigrid
 <parthenon/output0>
 file_type = hdf5
 dt        = 0.02
-variables = prim, grav.phi, grav.rhs
+variables = prim, grav_phi, grav_rhs
 
 <parthenon/output1>
 file_type = hst

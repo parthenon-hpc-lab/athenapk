@@ -67,4 +67,4 @@ preconditioner              = Multigrid
 file_type   = hdf5
 dt          = 1.0
 ghost_zones = true
-variables   = cons, grav.phi, grav.rhs
+variables   = cons, grav_phi, grav_rhs

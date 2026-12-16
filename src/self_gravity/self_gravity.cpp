@@ -53,12 +53,12 @@ namespace SelfGravity {
 using namespace parthenon::BoundaryFunction;
 using namespace parthenon::package::prelude;
 
-// Selector for BC enrollment: matches any variable in the "grav" namespace.
+// Selector for BC enrollment: matches any variable with the "grav_" prefix.
 struct any_grav : public parthenon::variable_names::base_t<true> {
   template <class... Ts>
   KOKKOS_INLINE_FUNCTION any_grav(Ts &&...args)
       : base_t<true>(std::forward<Ts>(args)...) {}
-  static std::string name() { return "grav[.].*"; }
+  static std::string name() { return "grav_.*"; }
 };
 
 // Zero Dirichlet (phi = 0 on face): FixedFace BC enforces phi(face) = 0 via
@@ -375,7 +375,7 @@ TaskStatus FillPoissonRHS(MeshData<Real> *md, MeshData<Real> *md_solver_rhs) {
 // ApplyGravityMomentum: momentum += beta dt rho^(l-1) g^(l-1) (Mullen et al. 2021, their
 // Eqs. 43-45 applied as in 63 and 67). Both factors are start-of-stage quantities: rho
 // from "prim", which this stage's FillDerived has not yet updated, and g from
-// grav.phi. The face gravity g_{i+1/2} = -(phi_{i+1} - phi_i)/dx is averaged to the
+// grav_phi. The face gravity g_{i+1/2} = -(phi_{i+1} - phi_i)/dx is averaged to the
 // cell centre.
 TaskStatus ApplyGravityMomentum(MeshData<Real> *md, const Real beta_dt) {
   auto pm = md->GetParentPointer();

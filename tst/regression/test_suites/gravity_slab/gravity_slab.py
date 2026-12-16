@@ -181,8 +181,8 @@ def read_output(output, run, dump="final"):
         )
         interior = (slice(None),) + (slice(ng, -ng),) * 3
         cons = f["cons"][:]
-        phi = f["grav.phi"][:].reshape(cons[:, 0].shape)
-        rhs = f["grav.rhs"][:].reshape(cons[:, 0].shape)
+        phi = f["grav_phi"][:].reshape(cons[:, 0].shape)
+        rhs = f["grav_rhs"][:].reshape(cons[:, 0].shape)
         stop = phi.shape[-1] - ng
         gravity = (
             phi[:, ng:-ng, ng:-ng, ng - 1 : stop - 1]
@@ -356,7 +356,7 @@ class TestCase(utils.test_case.TestCaseAbs):
         assert b"disagrees with 4*pi*G derived from <units>" in logs["mismatch"]
 
         with h5py.File(output / "slab_checkpoint.out1.final.rhdf", "r") as f:
-            assert "grav.phi" not in f and "grav.phi_prev" not in f
+            assert not any(name.startswith("grav_") for name in f)
         resumed = read_output(output, runs["resumed"])
         continuous = fields[Configuration("vl2"), 32]
         for field in ("cons", "phi"):

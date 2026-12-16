@@ -11,8 +11,8 @@ Parthenon's geometric-multigrid (GMG) infrastructure.
 
 ## Algorithm
 
-The cell-centered fields `grav.phi` and `grav.rhs` are available in HDF5 and OpenPMD
-analysis output. The gravity package holds the latest solution in `grav.phi` and uses
+The cell-centered fields `grav_phi` and `grav_rhs` are available in HDF5 and OpenPMD
+analysis output. The gravity package holds the latest solution in `grav_phi` and uses
 BiCGSTAB preconditioned by geometric multigrid to update it. Hydro and RKL2 evolve the
 `cons` field, so the potential persists across their updates.
 
@@ -70,7 +70,7 @@ $10^{-13}$ relative to the RHS in double precision.
 Within each stage, problem sources run after the gravity momentum kick and before the solve.
 The `collapse_be` unsplit source resets the stage energy to the barotropic EOS,
 so that problem skips the separate gravitational energy update.
-A problem can mask `grav.rhs` by setting
+A problem can mask `grav_rhs` by setting
 `SelfGravity::ProblemPoissonSourceMask` in `main.cpp`. For fully periodic domains the
 **Jeans swindle** (`use_swindle`) subtracts the mean density. It currently requires
 one MeshData partition per rank.

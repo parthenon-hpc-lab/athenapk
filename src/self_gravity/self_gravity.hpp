@@ -37,13 +37,13 @@ using namespace parthenon::package::prelude;
 namespace SelfGravity {
 
 // Field types, following the VARIABLE macro pattern of Parthenon's poisson_package.hpp.
-// "grav.phi" and "grav.rhs" are the field names that appear in the output files.
+// "grav_phi" and "grav_rhs" are the field names that appear in the output files.
 #define SG_VARIABLE(ns, varname)                                                         \
   struct varname : public parthenon::variable_names::base_t<false> {                     \
     template <class... Ts>                                                               \
     KOKKOS_INLINE_FUNCTION varname(Ts &&...args)                                         \
         : parthenon::variable_names::base_t<false>(std::forward<Ts>(args)...) {}         \
-    static std::string name() { return #ns "." #varname; }                               \
+    static std::string name() { return #ns "_" #varname; }                               \
   }
 
 namespace grav {
@@ -57,14 +57,14 @@ enum class EnergyWork { none, stage, time_centered };
 // Package registration, called from Hydro::ProcessPackages.
 std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin);
 
-// Solve for grav.phi from the current conserved density and exchange its ghosts.
+// Solve for grav_phi from the current conserved density and exchange its ghosts.
 void AddSolvePoissonTasks(TaskCollection &tc, Mesh *pmesh);
 
 // Rebuild the starting potential when the cache is invalid and save the potential
 // of the step-start density for time-centered gravity work.
 void AddStepStartTasks(TaskCollection &tc, Mesh *pmesh, bool initial_density_source);
 
-// Problem-specific hook applied to grav.rhs once it has been assembled, e.g. to exclude
+// Problem-specific hook applied to grav_rhs once it has been assembled, e.g. to exclude
 // part of the domain from the gravitating mass. nullptr (the default, set in main.cpp)
 // leaves the right-hand side untouched.
 using PoissonSourceMaskFun_t = std::function<void(MeshData<Real> *md)>;
