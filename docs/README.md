@@ -13,7 +13,8 @@ The documentation currently includes
   - [Notebooks to calculate cooling tables from literature](cooling)
 - [Brief notes on developing code for AthenaPK](development.md)
 - [How to add a custom/user problem generator](user_pgen.md)
-- [Self-gravity (Poisson solver, Jeans & Bonnor-Ebert collapse)](self_gravity.md)
+- [Self-gravity user guide](self_gravity.md)
+  - [Self-gravity implementation and validation record](plan_histories/163_self_gravity.md)
 - [Units](units.md)
 - [Standard problem generators](standard_pgen.md)
 - Detailed descriptions of more complex problem generators

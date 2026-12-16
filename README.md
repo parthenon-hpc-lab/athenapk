@@ -23,6 +23,7 @@ Current features include
     - operator-split, second-order RKL2 supertimestepping
   - optically thin cooling based on tabulated cooling tables with either Townsend 2009 exact integration or operator-split subcycling
   - tracer particles (advected via velocity interpolcation, Monte Carlo/flux based, or Ito; multiple populations; dynamic injection/removal)
+  - self-gravity (via geometric multigrid)
 - static and adaptive mesh refinement
 - problem generators for
   - linear waves
