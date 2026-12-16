@@ -22,6 +22,9 @@ If the current performance is (significantly) below expectation, one can try to 
 Please update immediately or rebuild AthenaPK with `PARTHENON_DISABLE_SPARSE=OFF` to mitigate the race condition.
 
 ### Added (new features/APIs/variables/...)
+- [[PR 164]](https://github.com/parthenon-hpc-lab/athenapk/pull/164) Add self-gravity (GMG-preconditioned Poisson solver ported from Artemis), a Jeans-length AMR refinement criterion, `jeans` and `collapse_be` problem generators, and a Jeans-dispersion regression test
+- [[PR 198]](https://github.com/parthenon-hpc-lab/athenapk/pull/198) Add support for injection of cold blobs in MHD sims
+- [[PR 141]](https://github.com/parthenon-hpc-lab/athenapk/pull/141) Major tracer particles features: new advection methods (Monte-Carlo/flux-based and Ito), multiple populations, dynamic injection and removal
 - [[PR 185]](https://github.com/parthenon-hpc-lab/athenapk/pull/185) Add a script (`scripts/generate_uniform_cooling_table.py`) and reference data (`inputs/cooling_tables/tab13.txt`) to generate Gnat-Sternberg cooling tables from the original CIE data.  Users can use this script to create tables with custom uniform log10 T spacing (default dlogT=0.02) for use with the `TabularCooling` implementation.
 
 ### Changed (changing behavior/API/variables/...)
@@ -70,7 +73,6 @@ To enable, set `do_coalesced_comms=true` in the `<parthenon/mesh>` block of the 
 by adding an optional string as last argument to any `ParameterInput` `Get` or `GetOrAdd` call.
 
 ### Added (new features/APIs/variables/...)
-- [[PR 164]](https://github.com/parthenon-hpc-lab/athenapk/pull/164) Add self-gravity (GMG-preconditioned Poisson solver ported from Artemis), a Jeans-length AMR refinement criterion, `jeans` and `collapse_be` problem generators, and a Jeans-dispersion regression test
 - [[PR 162]](https://github.com/parthenon-hpc-lab/athenapk/pull/162) Add pgen for cloud shattering setup
 - [[PR 158]](https://github.com/parthenon-hpc-lab/athenapk/pull/158) Update particle id handling (now automated `uint64`). Extend particle history lookback in turbulence pgen and include in turbulence test
 - [[PR 157]](https://github.com/parthenon-hpc-lab/athenapk/pull/157) Support injection of blobs with density/temp contrast in turbulence simulations
