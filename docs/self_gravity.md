@@ -159,12 +159,31 @@ $4\pi G=1$ units.
 
 ## Example problems
 
-Two problem generators exercise the solver and ship with matching input decks:
+The following problem generators exercise the solver and ship with matching input decks.
 
 - **`jeans`** (`src/pgen/jeans.cpp`, `inputs/jeans.in`): a uniform periodic box with a
   small sinusoidal density perturbation, used to validate the linear Jeans dispersion
   relation. The deck runs the Jeans-unstable regime; comment/uncomment `cs` for the
   stable one.
+- **`gravity_slab`** (`inputs/gravity_slab.in`) initializes an exact Euler equilibrium
+  with mean-subtracted self-gravity. For $k=2\pi/L_x$ and $C=4\pi G A/k^2$, its phase
+  $\theta=k(x-x_{\min}-Ut)$ gives
+
+  $$
+  \rho=\rho_0+A\cos\theta,\qquad
+  \phi=C(1-\cos\theta),\qquad
+  p=p_0+C(\rho_0\cos\theta+\tfrac12 A\cos^2\theta).
+  $$
+
+  These profiles satisfy $\partial_x^2\phi=4\pi G(\rho-\rho_0)$ and
+  $\partial_x p=-\rho\,\partial_x\phi$. For constant $U$, the profiles translate
+  without changing shape, and the gas energy equation reduces to
+  $U\partial_x p=-\rho U\partial_x\phi$. The initializer averages the conserved
+  variables over each cell. The default deck starts the slab at rest with reflecting
+  hydro walls, zero potential on the x faces, and zero potential gradient on the
+  transverse faces. For the translating solution, set `problem/gravity_slab/velocity`
+  to $U$, set both x faces to `periodic` in `<parthenon/mesh>`, and set the corresponding
+  x faces to `default` in `<self_gravity>`.
 - **`collapse_be`** (`src/pgen/collapse_be.cpp`, `inputs/collapse_be.in`): collapse of
   a marginally-stable Bonnor-Ebert sphere, driven to first-hydrostatic-core densities.
   The setup is posed entirely in code units, in the normalization of Tomida (2011):
@@ -190,6 +209,22 @@ Two problem generators exercise the solver and ship with matching input decks:
   exerts gravity would not be consistent.
 
 ## Validation
+
+### Self-gravitating slab convergence
+
+The stationary and translating configurations use an axis-aligned, single-mode
+variant of the published self-gravitating sheet test. The published density profile
+also includes a second harmonic and its wave vector is oblique to the grid. See
+Section 3.2 of [Hanawa & Mullen (2024), *J. Phys. Conf. Ser.* 2742, 012023](https://doi.org/10.1088/1742-6596/2742/1/012023).
+
+The `gravity_slab` regression measures volume-weighted leaf-cell errors in density,
+x momentum, potential, x acceleration, and gas energy. It uses three root resolutions
+for VL2, RK2, and RK3 with packed physical boundaries on uniform grids and for VL2 with
+static refinement. At the middle resolution it compares VL2's packed and per-block
+boundary updates on both meshes. Two advected VL2 runs exercise gravity work and live
+AMR with periodic x boundaries and the corresponding per-block Poisson boundary path.
+The regression checks gravity units and restart reuse and saves every configuration
+in `convergence.png` for the serial and MPI CI artifacts.
 
 ### Jeans dispersion relation
 

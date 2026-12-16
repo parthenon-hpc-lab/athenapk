@@ -77,6 +77,8 @@ int main(int argc, char *argv[]) {
     Hydro::ProblemInitPackageData = linear_wave_mhd::ProblemInitPackageData;
   } else if (problem == "jeans") {
     pman.app_input->MeshProblemGenerator = jeans::ProblemGenerator;
+  } else if (problem == "gravity_slab") {
+    pman.app_input->MeshProblemGenerator = gravity_slab::ProblemGenerator;
   } else if (problem == "collapse_be") {
     pman.app_input->InitUserMeshData = collapse_be::InitUserMeshData;
     pman.app_input->ProblemGenerator = collapse_be::ProblemGenerator;

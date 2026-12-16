@@ -34,6 +34,12 @@ using namespace parthenon::driver::prelude;
 void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md);
 } // namespace jeans
 
+namespace gravity_slab {
+using namespace parthenon::driver::prelude;
+
+void ProblemGenerator(Mesh *mesh, ParameterInput *pin, MeshData<Real> *md);
+} // namespace gravity_slab
+
 namespace collapse_be {
 using namespace parthenon::driver::prelude;
 

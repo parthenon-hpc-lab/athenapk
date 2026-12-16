@@ -18,6 +18,7 @@ target_sources(athenaPK PRIVATE
     cpaw.cpp
     diffusion.cpp
     field_loop.cpp
+    gravity_slab.cpp
     jeans.cpp
     kh.cpp
     linear_wave.cpp
