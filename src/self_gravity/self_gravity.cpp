@@ -41,6 +41,7 @@
 #include <solvers/internal_prolongation.hpp>
 #include <solvers/mg_solver.hpp>
 #include <solvers/solver_utils.hpp>
+#include <utils/reductions.hpp>
 
 // AthenaPK headers
 #include "../main.hpp" // for IDN
@@ -279,13 +280,21 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   const std::string solver_params_block = block_name + "/multigrid_solver_params";
   // BiCGSTAB with a geometric multigrid preconditioner. Pure multigrid (MGSolver on its
   // own) is not offered: on AMR meshes its V-cycles stall above the tolerance.
-  std::shared_ptr<parthenon::solvers::SolverBase> psolver =
+  auto psolver =
       std::make_shared<parthenon::solvers::BiCGSTABSolver<PoissEq, preconditioner_t>>(
           /*container_base=*/"base",
           /*container_u=*/"self_gravity_phi",
           /*container_rhs=*/"self_gravity_rhs", pin, solver_params_block,
           PoissEq(pin, block_name));
-  pkg->AddParam("solver_pointer", psolver);
+  const auto &solver_params = psolver->GetParams();
+  pkg->AddParam("absolute_residual_tolerance",
+                *solver_params.absolute_residual_tolerance);
+  pkg->AddParam("relative_residual_tolerance",
+                *solver_params.relative_residual_tolerance);
+  pkg->AddParam("volume_weight", solver_params.volume_weight);
+  pkg->AddParam("rhs_norm_squared", std::make_shared<parthenon::AllReduce<Real>>());
+  pkg->AddParam<std::shared_ptr<parthenon::solvers::SolverBase>>("solver_pointer",
+                                                                 psolver);
 
   return pkg;
 }

@@ -21,7 +21,10 @@
 //!        and Parthenon's poisson_gmg example.
 
 // C++ headers
+#include <algorithm>
+#include <cmath>
 #include <memory>
+#include <sstream>
 #include <string>
 
 // Parthenon headers
@@ -29,6 +32,7 @@
 #include <parthenon/package.hpp>
 #include <solvers/solver_base.hpp>
 #include <solvers/solver_utils.hpp>
+#include <utils/reductions.hpp>
 
 // AthenaPK headers
 #include "self_gravity.hpp"
@@ -42,6 +46,11 @@ void AddSolvePoissonTasks(TaskCollection &tc, Mesh *pmesh) {
   auto pkg = pmesh->packages.Get("self_gravity");
   auto psolver =
       pkg->Param<std::shared_ptr<parthenon::solvers::SolverBase>>("solver_pointer");
+  const Real abs_tol = pkg->Param<Real>("absolute_residual_tolerance");
+  const Real rel_tol = pkg->Param<Real>("relative_residual_tolerance");
+  const bool volume_weight = pkg->Param<bool>("volume_weight");
+  auto rhs_norm_squared =
+      pkg->Param<std::shared_ptr<AllReduce<Real>>>("rhs_norm_squared");
 
   auto partitions = pmesh->GetDefaultBlockPartitions();
   const int num_partitions = partitions.size();
@@ -57,12 +66,43 @@ void AddSolvePoissonTasks(TaskCollection &tc, Mesh *pmesh) {
 
     // rhs = 4 pi G (rho - rho_mean) from the current conserved density.
     auto fill_rhs = tl.AddTask(none, FillPoissonRHS, md.get(), md_rhs.get());
+    // Temporary guard until Parthenon's BiCGSTAB handles a zero RHS. Reduce the
+    // assembled source across ranks and partitions, including any problem mask.
+    auto rhs_norm = solvers::utils::DotProduct<TypeList<grav::phi>>(
+        fill_rhs, tl, rhs_norm_squared.get(), md_rhs, md_rhs, volume_weight);
+    auto check_rhs = tl.AddTask(
+        TaskQualifier::once_per_region | TaskQualifier::local_sync, rhs_norm,
+        [rhs_norm_squared]() {
+          const Real norm_squared = rhs_norm_squared->val;
+          PARTHENON_REQUIRE_THROWS(
+              std::isfinite(norm_squared) && norm_squared > 0.0,
+              "Self-gravity Poisson RHS has a zero or non-finite squared norm. "
+              "Parthenon's BiCGSTAB requires a finite, nonzero source norm.");
+          return TaskStatus::complete;
+        });
 
-    auto setup = psolver->AddSetupTasks(tl, fill_rhs, i, pmesh);
+    auto setup = psolver->AddSetupTasks(tl, check_rhs, i, pmesh);
     auto solve = psolver->AddTasks(tl, setup, i, pmesh);
+    auto check = tl.AddTask(
+        TaskQualifier::once_per_region | TaskQualifier::local_sync, solve,
+        [psolver, abs_tol, rel_tol]() {
+          const Real initial = psolver->GetInitialResidual();
+          const Real residual = psolver->GetFinalResidual();
+          const Real tolerance = std::max(abs_tol, rel_tol * initial);
+          if (!std::isfinite(initial) || !std::isfinite(residual) ||
+              !(residual < tolerance)) {
+            std::ostringstream message;
+            message << "Self-gravity Poisson solve failed to converge after "
+                    << psolver->GetFinalIterations() << " BiCGSTAB iterations. Final RMS "
+                    << "residual = " << residual << ", required residual < " << tolerance
+                    << " (initial RMS residual = " << initial << ").";
+            PARTHENON_THROW(message.str());
+          }
+          return TaskStatus::complete;
+        });
 
     // Communicate phi ghost cells after the solve: the source kernels read phi at i +- 1.
-    auto bcs = parthenon::AddBoundaryExchangeTasks(solve, tl, md_phi, pmesh->multilevel);
+    auto bcs = parthenon::AddBoundaryExchangeTasks(check, tl, md_phi, pmesh->multilevel);
 
     // Keep the solution and its ghosts in base for the next stage and for output.
     tl.AddTask(bcs,

@@ -63,9 +63,13 @@ energy budget has a time-discretization error. At coarse–fine interfaces, the 
 uses flux-corrected mass fluxes and interpolated
 potentials, so the uniform-mesh conservation identity does not apply there.
 
-The solve must reach its tolerance for the conservation identity to hold. Set
-`absolute_residual_tolerance` above the round-off floor of the residual, about
-$10^{-13}$ relative to the RHS in double precision.
+AthenaPK stops if the Poisson solver returns a non-finite residual or its final RMS
+residual fails both the absolute tolerance and the relative tolerance times the initial
+RMS residual. Set `absolute_residual_tolerance` above the round-off floor of the
+residual, about $10^{-13}$ relative to the RHS in double precision.
+Until Parthenon's BiCGSTAB handles a zero source, AthenaPK checks the global RHS norm
+and stops before solving if it is zero or non-finite. A uniform density with
+`use_swindle = true` can produce a zero source.
 
 Within each stage, problem sources run after the gravity momentum kick and before the solve.
 The `collapse_be` unsplit source resets the stage energy to the barotropic EOS,
@@ -153,7 +157,8 @@ njeans = 8            # refine when lambda_J / dx < njeans (typically 8-16)
 ```
 
 A block is flagged for refinement when $\lambda_J/\Delta x < N_{\rm Jeans}$ and for
-derefinement when $\lambda_J/\Delta x > 2.5\,N_{\rm Jeans}$, with
+derefinement when $\lambda_J/\Delta x > 2.5\,N_{\rm Jeans}$. Here $\Delta x$ is the
+largest cell spacing among the active mesh directions, with
 $\lambda_J = 2\pi c_s/\sqrt{\rho}$ (hydro) or $2\pi(c_s+v_A)/\sqrt{\rho}$ (MHD) in
 $4\pi G=1$ units.
 

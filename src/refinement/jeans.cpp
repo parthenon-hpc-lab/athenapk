@@ -42,18 +42,13 @@ parthenon::AmrTag Jeans(MeshBlockData<Real> *rc) {
   const Real gam = pmb->packages.Get("Hydro")->Param<Real>("AdiabaticIndex");
   const bool mhd = (hydro_pkg->Param<Fluid>("fluid") == Fluid::glmmhd);
 
-  // Cubic cells are the norm for collapse problems but are not required, so take the
-  // LARGEST spacing: lambda_J/dx is then smallest, i.e. the criterion errs towards
-  // refining rather than under-resolving. Guard against strongly anisotropic cells,
-  // where a single scalar dx stops being a meaningful resolution measure at all.
+  // Use the coarsest active direction so the Jeans length is resolved in every
+  // direction that the mesh evolves.
+  const int ndim = pmb->pmy_mesh->ndim;
   const Real dx1 = pmb->coords.Dxc<1>(0);
-  const Real dx2 = pmb->coords.Dxc<2>(0);
-  const Real dx3 = pmb->coords.Dxc<3>(0);
+  const Real dx2 = ndim > 1 ? pmb->coords.Dxc<2>(0) : dx1;
+  const Real dx3 = ndim > 2 ? pmb->coords.Dxc<3>(0) : dx1;
   const Real dx = std::max({dx1, dx2, dx3});
-  PARTHENON_DEBUG_REQUIRE_THROWS(
-      std::max({dx1, dx2, dx3}) <= 2.0 * std::min({dx1, dx2, dx3}),
-      "refinement/type=jeans assumes near-cubic cells, but this block's cell aspect "
-      "ratio exceeds 2, so a single Jeans-length-per-cell measure is ill-defined.");
 
   const auto &sg_pkg = pmb->packages.Get("self_gravity");
   PARTHENON_REQUIRE_THROWS(sg_pkg->Param<bool>("enabled"),
