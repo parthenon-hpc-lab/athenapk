@@ -274,6 +274,21 @@ TaskStatus AddSplitSourcesStrang(MeshData<Real> *md, const SimTime &tm) {
   return TaskStatus::complete;
 }
 
+TaskStatus ApplyDensityFloor(MeshData<Real> *md, const Real dfloor) {
+  const auto &cons = md->PackVariables(std::vector<std::string>{"cons"});
+  const auto ib = md->GetBoundsI(IndexDomain::interior);
+  const auto jb = md->GetBoundsJ(IndexDomain::interior);
+  const auto kb = md->GetBoundsK(IndexDomain::interior);
+  parthenon::par_for(
+      DEFAULT_LOOP_PATTERN, "Hydro::ApplyDensityFloor", parthenon::DevExecSpace(), 0,
+      md->NumBlocks() - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+      KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
+        auto &rho = cons(b, IDN, k, j, i);
+        rho = (rho > dfloor) ? rho : dfloor;
+      });
+  return TaskStatus::complete;
+}
+
 std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   auto pkg = std::make_shared<StateDescriptor>("Hydro");
 
@@ -518,6 +533,7 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
 
     // By default disable floors by setting a negative value
     Real dfloor = pin->GetOrAddReal("hydro", "dfloor", -1.0);
+    pkg->AddParam("dfloor", dfloor);
     Real pfloor = pin->GetOrAddReal("hydro", "pfloor", -1.0);
     Real Tfloor = pin->GetOrAddReal("hydro", "Tfloor", -1.0);
     Real efloor = Tfloor;

@@ -216,6 +216,7 @@ void ApplyBarotropicCooling(MeshData<Real> *md, const parthenon::SimTime &tm,
   auto hydro_pkg = md->GetParentPointer()->packages.Get("Hydro");
   const Real rhocrit = hydro_pkg->Param<Real>("collapse_be/rhocrit");
   const Real rc = hydro_pkg->Param<Real>("collapse_be/rc");
+  const Real dfloor = hydro_pkg->Param<Real>("dfloor");
   const Real gm1 = hydro_pkg->Param<Real>("AdiabaticIndex") - 1.0;
   const bool mhd = (hydro_pkg->Param<Fluid>("fluid") == Fluid::glmmhd);
   const Real igm1 = 1.0 / gm1;
@@ -244,7 +245,10 @@ void ApplyBarotropicCooling(MeshData<Real> *md, const parthenon::SimTime &tm,
           cons(IM3, k, j, i) = 0.0;
         }
 
-        const Real rho = cons(IDN, k, j, i);
+        // Use the density the hydro floor will leave in this cell.
+        const Real stage_density = cons(IDN, k, j, i);
+        const Real rho =
+            dfloor > 0.0 ? Kokkos::fmax(stage_density, dfloor) : stage_density;
         const Real ke = 0.5 / rho *
                         (cons(IM1, k, j, i) * cons(IM1, k, j, i) +
                          cons(IM2, k, j, i) * cons(IM2, k, j, i) +

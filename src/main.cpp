@@ -40,6 +40,7 @@ FillTracersFun_t ProblemFillTracers = nullptr;
 
 namespace SelfGravity {
 PoissonSourceMaskFun_t ProblemPoissonSourceMask = nullptr;
+bool ProblemResetsEnergy = false;
 } // namespace SelfGravity
 
 int main(int argc, char *argv[]) {
@@ -82,6 +83,7 @@ int main(int argc, char *argv[]) {
     Hydro::ProblemInitPackageData = collapse_be::ProblemInitPackageData;
     Hydro::ProblemSourceUnsplit = collapse_be::ApplyBarotropicCooling;
     SelfGravity::ProblemPoissonSourceMask = collapse_be::MaskPoissonSource;
+    SelfGravity::ProblemResetsEnergy = true;
   } else if (problem == "cpaw") {
     pman.app_input->InitUserMeshData = cpaw::InitUserMeshData;
     pman.app_input->ProblemGenerator = cpaw::ProblemGenerator;

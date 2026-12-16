@@ -11,77 +11,69 @@ Parthenon's geometric-multigrid (GMG) infrastructure.
 
 ## Algorithm
 
-- The potential `grav.phi` and the right-hand side `grav.rhs` $= 4\pi G(\rho-\bar\rho)$
-  are cell-centered fields registered by the `self_gravity` package. Both are written
-  to output (`hdf5` as well as OpenPMD) when listed in a `variables` line. Two internal
-  copies of the potential, `grav.phi_prev` (start of stage) and `grav.phi0` (start of
-  step), carry it across the hydro update; `grav.phi_prev` is also written to restart
-  files.
-- The Poisson equation is solved with a **BiCGSTAB Krylov solver preconditioned by
-  geometric multigrid** (`parthenon::solvers::BiCGSTABSolver` +
-  `MGSolver`), which converges robustly on the block-AMR hierarchy.
-- The coupling is **stage-consistent** and follows the VL2 algorithm of Mullen, Hanawa &
-  Gammie (2021, their Sect. 3.1). In every integrator stage, after the hydro update and
-  with the stage's $\beta\,\Delta t$ weight:
-  1. momentum $\mathrel{+}= \beta\Delta t\,\rho^{(\ell-1)} g^{(\ell-1)}$, from the
-     start-of-stage density and potential;
-  2. the Poisson equation is solved for $\phi^{(\ell)}$ from the updated density;
-  3. energy $\mathrel{+}= \beta\Delta t\,F_\rho\cdot\tfrac{1}{2}(g^{(0)}+g^{(\ell)})$, from
-     the stage's mass fluxes and the average of the start-of-step and new gravity.
+The cell-centered fields `grav.phi` and `grav.rhs` are available in HDF5 and OpenPMD
+analysis output. The gravity package holds the latest solution in `grav.phi` and uses
+BiCGSTAB preconditioned by geometric multigrid to update it. Hydro and RKL2 evolve the
+`cons` field, so the potential persists across their updates.
 
-  Both the predictor and the corrector of the VL2 integrator therefore feel gravity. The
-  cost is one elliptic solve per stage, plus one at the start of a fresh run and one
-  after every change of the mesh (new blocks only hold interpolated potentials).
-- **Second-order accuracy.** The momentum source is the one derived by
-  [Mullen, Hanawa & Gammie (2021)](https://doi.org/10.3847/1538-4365/abcfbd), their
-  Equations (43)-(45) applied per stage as their (63) and (67): the start-of-stage
-  density multiplied by the face-averaged gravity of that same density,
-  $\rho^{(\ell)}\,\tfrac{1}{2}(g_{i-1/2}+g_{i+1/2})$, weighted by the stage's
-  $\beta\,\Delta t$. With one Poisson solve per stage this is second-order accurate in
-  space and time, and needs only two solves per step for a two-stage integrator.
+Each stage uses its starting density and cached potential for the momentum kick
+$\beta\,\Delta t\,\rho\,g$, where $g$ is the face-averaged acceleration. It then
+solves Poisson from the density after transport, problem mass sources, and the density
+floor. That result supplies the next stage's acceleration, including the first stage
+of the next step.
 
-  Verified on their test problem (§4.2.1): a Jeans-*stable* linear wave with
-  $\lambda/\lambda_J=1/2$ ($c_s=1/\pi$, $\rho_0=1$, $A=10^{-6}$, $\gamma=5/3$,
-  $4\pi G=1$, so $\omega^2=3$), evolved a quarter period to $t=\tfrac{\pi}{2\omega}$ and
-  compared against the analytic linear solution
-  $\rho = \rho_0\,[1 + A\beta\sin kx]$ with
-  $\beta = k^2c_s^2(1-\gamma^{-1})/\omega^2 = 8/15$:
+| Integrator | Solves per regular step | Gravity work |
+|------------|------------------------|--------------|
+| `rk1` | 1 | Evaluate mass flux and acceleration at the start of the step |
+| `vl2` | 2 | Average step-start and new potential for each stage |
+| `rk2` | 2 | Evaluate mass flux and acceleration at the same RK stage |
+| `rk3` | 3 | Evaluate mass flux and acceleration at the same RK stage |
 
-  | $N$ | $L_1(\rho)$ | order | modal-amplitude error | order |
-  |-----|------------|-------|-----------------------|-------|
-  |  32 | 1.807e-09  |       | 1.947e-09 |       |
-  |  64 | 4.354e-10  | 2.05  | 5.242e-10 | 1.89  |
-  | 128 | 1.002e-10  | 2.12  | 1.325e-10 | 1.98  |
-  | 256 | 2.289e-11  | 2.13  | 3.306e-11 | 2.00  |
-  | 512 | 5.421e-12  | 2.08  | 8.233e-12 | 2.01  |
+The first step of a fresh or restarted run rebuilds the potential from conserved density.
+Restart files only need the hydro state for this reconstruction. Remeshing and
+step-start sources that can change the density, such as split accretion, also trigger a
+rebuild. These cases add one solve before the first stage. RKL2 diffusion preserves the
+density and can reuse the potential.
 
-- **Energy conservation.** Step 3 above is exactly the divergence of a gravitational
-  energy flux (Mullen et al. 2021, their Eqs. 57, 64 and 68), so the total energy
-  $E_{\rm kin}+E_{\rm th}+E_{\rm mag}+\tfrac{1}{2}\int(\rho-\bar\rho)\phi\,dV$ is conserved to
-  round-off whenever the Poisson solve is. Measured on their Sect. 4.2.2 problem (the
-  unstable Jeans mode of the regression test, $A=10^{-3}$, run to $t=8$ where the density
-  contrast is 1.5, gravitational energy from an exact FFT solve of the same discrete
-  operator): the change of total energy relative to the gravitational energy released is
-  $\le 1.3\times10^{-9}$ at all times and $1.1\times10^{-14}$ at $t=8$ (absolute changes
-  $\le 7\times10^{-21}$ on a total of $9.4\times10^{-6}$), against a steady
-  $2$-$2.5\times10^{-4}$ for the previous, instantaneous-gravity energy source.
+The VL2 coupling follows [Mullen, Hanawa & Gammie (2021)](https://doi.org/10.3847/1538-4365/abcfbd),
+Section 3.1. The predictor and corrector use momentum and gravity work weighted by their
+stage's $\beta\,\Delta t$. The following convergence measurements are for VL2.
 
-  Two conditions apply. The energy is exact only if the last integrator stage restarts
-  from the start-of-step state, which holds for `vl2` (the default) and `rk1`; with `rk2`
-  and `rk3` the scheme stays second-order accurate but is not exactly conservative. And
-  the Poisson solve has to reach its tolerance: set `absolute_residual_tolerance` above
-  the round-off floor of the residual (about $10^{-13}$ relative to the right-hand side
-  in double precision). A BiCGSTAB solve asked for less keeps iterating on round-off and
-  can return a corrupted potential when it hits `max_iterations`.
-- The three gravity steps run between the stage's hydro update and the remaining unsplit
-  sources, in task regions of their own because the solve is global. Problem sources
-  that overwrite the state therefore act on the gravity-updated state, and the stage's
-  regular boundary exchange carries the gravitational kick into the ghost zones.
-- A problem generator can exclude part of the domain from the gravitating mass by setting
-  `SelfGravity::ProblemPoissonSourceMask` (in `main.cpp`, like the `Hydro::Problem*`
-  callbacks). It is applied to `grav.rhs` after the right-hand side has been assembled.
-- For fully periodic domains the **Jeans swindle** (`use_swindle`) subtracts the mean
-  density so the periodic Poisson problem is well posed.
+Verified on their test problem (§4.2.1): a Jeans-*stable* linear wave with
+$\lambda/\lambda_J=1/2$ ($c_s=1/\pi$, $\rho_0=1$, $A=10^{-6}$, $\gamma=5/3$,
+$4\pi G=1$, so $\omega^2=3$), evolved a quarter period to $t=\tfrac{\pi}{2\omega}$ and
+compared against the analytic linear solution
+$\rho = \rho_0\,[1 + A\beta\sin kx]$ with
+$\beta = k^2c_s^2(1-\gamma^{-1})/\omega^2 = 8/15$:
+
+| $N$ | $L_1(\rho)$ | order | modal-amplitude error | order |
+|-----|------------|-------|-----------------------|-------|
+|  32 | 1.807e-09  |       | 1.947e-09 |       |
+|  64 | 4.354e-10  | 2.05  | 5.242e-10 | 1.89  |
+| 128 | 1.002e-10  | 2.12  | 1.325e-10 | 1.98  |
+| 256 | 2.289e-11  | 2.13  | 3.306e-11 | 2.00  |
+| 512 | 5.421e-12  | 2.08  | 8.233e-12 | 2.01  |
+
+**Energy conservation.** On a closed, uniform mesh with a converged, symmetric Poisson
+solve, the time-centered work in `vl2` accounts for the change in
+$W = \tfrac12\int(\rho-\bar\rho)\phi\,dV$ caused by mass fluxes. Changes in $W$ from
+local mass injection, removal, or floors belong to the source's energy budget.
+RK1, RK2, and RK3 integrate stage-local gravity work with their RK weights, so their total
+energy budget has a time-discretization error. At coarse–fine interfaces, the work
+uses flux-corrected mass fluxes and interpolated
+potentials, so the uniform-mesh conservation identity does not apply there.
+
+The solve must reach its tolerance for the conservation identity to hold. Set
+`absolute_residual_tolerance` above the round-off floor of the residual, about
+$10^{-13}$ relative to the RHS in double precision.
+
+Within each stage, problem sources run after the gravity momentum kick and before the solve.
+The `collapse_be` unsplit source resets the stage energy to the barotropic EOS,
+so that problem skips the separate gravitational energy update.
+A problem can mask `grav.rhs` by setting
+`SelfGravity::ProblemPoissonSourceMask` in `main.cpp`. For fully periodic domains the
+**Jeans swindle** (`use_swindle`) subtracts the mean density. It currently requires
+one MeshData partition per rank.
 
 ## Enabling self-gravity
 
@@ -180,7 +172,7 @@ Two problem generators exercise the solver and ship with matching input decks:
   cloud at 10 K with $\rho_{\rm crit}=10^{-13}\,$g cm$^{-3}$.
 
   Note that despite `<hydro> eos = adiabatic`, this setup is **not** an ideal-gas run:
-  its problem-specific unsplit source term overwrites the thermal energy every stage
+  its problem-specific unsplit source overwrites the thermal energy every stage
   with a barotropic equation of state, $e_{\rm th} = \rho/(\gamma-1)\sqrt{1 +
   (\rho/\rho_{\rm crit})^{2(\gamma-1)}}$, which is exactly isothermal below
   $\rho_{\rm crit}$ and stiffens to an adiabat of index $\gamma$ above it. `gamma`

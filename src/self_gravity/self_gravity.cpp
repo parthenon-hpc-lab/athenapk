@@ -193,14 +193,10 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   // phi: solution variable. Needs ghost fill, fluxes, GMG prolong/restrict for AMR MG.
   {
     std::vector<parthenon::MetadataFlag> flags{
-        Metadata::Cell,       Metadata::Independent, Metadata::FillGhost,
+        Metadata::Cell,       Metadata::Derived,     Metadata::FillGhost,
         Metadata::WithFluxes, Metadata::GMGRestrict, Metadata::GMGProlongate};
     Metadata m(flags);
-    // Linear prolongation, like Artemis and the Parthenon poisson_gmg example. It fills
-    // the phi ghosts at fine-coarse boundaries. Compared to piecewise constant, the solve
-    // needs fewer iterations on AMR and the energy kick stays conservative across
-    // fine-coarse faces. The other grav fields use the same ops, since their ghosts are
-    // exchanged together with the hydro ones.
+    // Linear prolongation fills the potential ghosts at coarse-fine interfaces.
     m.RegisterRefinementOps<parthenon::refinement_ops::ProlongateSharedLinear,
                             parthenon::refinement_ops::RestrictAverage>();
     pkg->AddField<grav::phi>(m);
@@ -215,25 +211,16 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
                             parthenon::refinement_ops::RestrictAverage>();
     pkg->AddField<grav::rhs>(m);
   }
-  // phi_prev / phi0: copies of the potential that must survive the hydro update of the
-  // next stage (see the note in self_gravity.hpp). OneCopy and without fluxes, so they
-  // are selected by neither the flux-divergence update nor the RKL2 super-time-stepping,
-  // and ghosts/AMR ops so they are valid wherever the kernels read them. phi_prev carries
-  // the potential from one step to the next, so it is also written to restart files.
-  {
-    Metadata m({Metadata::Cell, Metadata::Derived, Metadata::OneCopy, Metadata::FillGhost,
-                Metadata::Restart});
-    m.RegisterRefinementOps<parthenon::refinement_ops::ProlongateSharedLinear,
-                            parthenon::refinement_ops::RestrictAverage>();
-    pkg->AddField<grav::phi_prev>(m);
+  auto energy_work = EnergyWork::stage;
+  if (ProblemResetsEnergy) {
+    energy_work = EnergyWork::none;
+  } else if (pin->GetString("parthenon/time", "integrator") == "vl2") {
+    energy_work = EnergyWork::time_centered;
+    // The reference potential is copied with its ghosts before each step.
+    pkg->AddField<grav::phi0>(
+        Metadata({Metadata::Cell, Metadata::Derived, Metadata::OneCopy}));
   }
-  {
-    Metadata m(
-        {Metadata::Cell, Metadata::Derived, Metadata::OneCopy, Metadata::FillGhost});
-    m.RegisterRefinementOps<parthenon::refinement_ops::ProlongateSharedLinear,
-                            parthenon::refinement_ops::RestrictAverage>();
-    pkg->AddField<grav::phi0>(m);
-  }
+  pkg->AddParam("energy_work", energy_work);
   // Whether this process has taken a step yet; see AddStepStartTasks.
   pkg->AddParam<bool>("stepped", false, Params::Mutability::Mutable);
 
@@ -256,8 +243,9 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   std::shared_ptr<parthenon::solvers::SolverBase> psolver =
       std::make_shared<parthenon::solvers::BiCGSTABSolver<PoissEq, preconditioner_t>>(
           /*container_base=*/"base",
-          /*container_u=*/"phi",
-          /*container_rhs=*/"rhs", pin, solver_params_block, PoissEq(pin, block_name));
+          /*container_u=*/"self_gravity_phi",
+          /*container_rhs=*/"self_gravity_rhs", pin, solver_params_block,
+          PoissEq(pin, block_name));
   pkg->AddParam("solver_pointer", psolver);
 
   return pkg;
@@ -265,16 +253,13 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
 
 // FillPoissonRHS: assemble rhs = 4 pi G (rho - rho_mean) from the conserved density, on
 // the interior cells; the solvers read only the interior of the right-hand side.
-TaskStatus FillPoissonRHS(MeshData<Real> *md) {
+TaskStatus FillPoissonRHS(MeshData<Real> *md, MeshData<Real> *md_solver_rhs) {
   auto pm = md->GetParentPointer();
   auto &grav_pkg = pm->packages.Get("self_gravity");
   const bool use_swindle = grav_pkg->Param<bool>("use_swindle");
   const Real four_pi_G = grav_pkg->Param<Real>("four_pi_G");
 
-  // Read the density from "cons". This solve runs after the stage's hydro update and
-  // before FillDerived, so "cons" holds the end-of-stage density rho^(l) the algorithm
-  // needs, while "prim" still holds the start-of-stage state. (At the start of a step the
-  // two agree: ConsToPrim writes any floors back into "cons".)
+  // Conserved density includes the stage's transport, mass sources, and density floor.
   const auto &cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
   auto &resolved = pm->resolved_packages;
   auto desc_rhs = parthenon::MakePackDescriptor<grav::rhs>(resolved.get());
@@ -336,20 +321,28 @@ TaskStatus FillPoissonRHS(MeshData<Real> *md) {
         rhs_pack(b, te, grav::rhs(), k, j, i) = four_pi_G * (rho - grav_mean_rho);
       });
   if (ProblemPoissonSourceMask != nullptr) ProblemPoissonSourceMask(md);
+  // The solver's RHS container uses the same field name as its solution container.
+  const auto solver_rhs =
+      parthenon::MakePackDescriptor<grav::phi>(md_solver_rhs).GetPack(md_solver_rhs);
+  parthenon::par_for(
+      DEFAULT_LOOP_PATTERN, "SG::CopyRHS", parthenon::DevExecSpace(), 0, nblocks - 1,
+      kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+      KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
+        solver_rhs(b, te, grav::phi(), k, j, i) = rhs_pack(b, te, grav::rhs(), k, j, i);
+      });
   return TaskStatus::complete;
 }
 
 // ApplyGravityMomentum: momentum += beta dt rho^(l-1) g^(l-1) (Mullen et al. 2021, their
 // Eqs. 43-45 applied as in 63 and 67). Both factors are start-of-stage quantities: rho
 // from "prim", which this stage's FillDerived has not yet updated, and g from
-// grav.phi_prev. The face gravity g_{i+1/2} = -(phi_{i+1} - phi_i)/dx is averaged to the
+// grav.phi. The face gravity g_{i+1/2} = -(phi_{i+1} - phi_i)/dx is averaged to the
 // cell centre.
 TaskStatus ApplyGravityMomentum(MeshData<Real> *md, const Real beta_dt) {
   auto pm = md->GetParentPointer();
   const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
   const auto &cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
-  auto desc_phi =
-      parthenon::MakePackDescriptor<grav::phi_prev>(pm->resolved_packages.get());
+  auto desc_phi = parthenon::MakePackDescriptor<grav::phi>(pm->resolved_packages.get());
   auto phi_pack = desc_phi.GetPack(md);
 
   IndexRange ib = md->GetBoundsI(IndexDomain::interior);
@@ -366,42 +359,39 @@ TaskStatus ApplyGravityMomentum(MeshData<Real> *md, const Real beta_dt) {
         const auto &coords = cons_pack.GetCoords(b);
         // rho * (g_{i-1/2} + g_{i+1/2}) / 2 * beta dt, per direction
         cons(IM1, k, j, i) -= 0.5 * beta_dt * rho *
-                              (phi_pack(b, te, grav::phi_prev(), k, j, i + 1) -
-                               phi_pack(b, te, grav::phi_prev(), k, j, i - 1)) /
+                              (phi_pack(b, te, grav::phi(), k, j, i + 1) -
+                               phi_pack(b, te, grav::phi(), k, j, i - 1)) /
                               coords.Dxc<1>(k, j, i);
         if (ndim > 1) {
           cons(IM2, k, j, i) -= 0.5 * beta_dt * rho *
-                                (phi_pack(b, te, grav::phi_prev(), k, j + 1, i) -
-                                 phi_pack(b, te, grav::phi_prev(), k, j - 1, i)) /
+                                (phi_pack(b, te, grav::phi(), k, j + 1, i) -
+                                 phi_pack(b, te, grav::phi(), k, j - 1, i)) /
                                 coords.Dxc<2>(k, j, i);
         }
         if (ndim > 2) {
           cons(IM3, k, j, i) -= 0.5 * beta_dt * rho *
-                                (phi_pack(b, te, grav::phi_prev(), k + 1, j, i) -
-                                 phi_pack(b, te, grav::phi_prev(), k - 1, j, i)) /
+                                (phi_pack(b, te, grav::phi(), k + 1, j, i) -
+                                 phi_pack(b, te, grav::phi(), k - 1, j, i)) /
                                 coords.Dxc<3>(k, j, i);
         }
       });
   return TaskStatus::complete;
 }
 
-// (phi^(l) + phi^(0)) / 2 at cell (k, j, i) of block b
 template <class Pack>
-KOKKOS_FORCEINLINE_FUNCTION Real PhiAvg(const Pack &p, const int b, const int k,
-                                        const int j, const int i) {
-  return 0.5 * (p(b, te, grav::phi(), k, j, i) + p(b, te, grav::phi0(), k, j, i));
+KOKKOS_FORCEINLINE_FUNCTION Real WorkPotential(const Pack &p, const bool time_centered,
+                                               const int b, const int k, const int j,
+                                               const int i) {
+  const Real phi = p(b, te, grav::phi(), k, j, i);
+  return time_centered ? 0.5 * (phi + p(b, te, grav::phi0(), k, j, i)) : phi;
 }
 
-// ApplyGravityEnergy: energy += beta dt sum_faces F_rho . g_avg (Mullen et al. 2021,
-// their Eqs. 57, 63-64 and 67-68), with g_avg the face gravity of
-// phi_avg = (phi^(0) + phi^(l)) / 2 and F_rho the stage's mass flux as used by the
-// continuity equation (so the flux-corrected one at fine-coarse faces). Because this is
-// exactly minus the change of the gravitational energy 1/2 int (rho - rho_mean) phi dV,
-// total energy is conserved to round-off (given a round-off accurate Poisson solve).
-TaskStatus ApplyGravityEnergy(MeshData<Real> *md, const Real beta_dt) {
+// Use the mass fluxes from the continuity update. Time-centered work accounts for
+// transport; changes in gravitational energy caused by local mass sources belong
+// to those sources. The Runge-Kutta methods evaluate both at the same stage.
+TaskStatus ApplyGravityEnergy(MeshData<Real> *md, const Real beta_dt,
+                              const bool time_centered) {
   auto pm = md->GetParentPointer();
-  // "cons" together with its fluxes. Packed by name rather than by the Independent flag,
-  // which grav::phi also carries and which could shift the IDN index.
   const auto &cons_pack = md->PackVariablesAndFluxes(std::vector<std::string>{"cons"});
   auto desc_phi =
       parthenon::MakePackDescriptor<grav::phi, grav::phi0>(pm->resolved_packages.get());
@@ -418,26 +408,23 @@ TaskStatus ApplyGravityEnergy(MeshData<Real> *md, const Real beta_dt) {
       KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
         auto &cons = cons_pack(b);
         const auto &coords = cons_pack.GetCoords(b);
-        const Real pc = PhiAvg(phi_pack, b, k, j, i);
-        // per direction: (F_{i-1/2} g_{i-1/2} + F_{i+1/2} g_{i+1/2}) / 2, times dt
-        Real de =
-            (cons.flux(X1DIR, IDN, k, j, i) * (PhiAvg(phi_pack, b, k, j, i - 1) - pc) +
-             cons.flux(X1DIR, IDN, k, j, i + 1) *
-                 (pc - PhiAvg(phi_pack, b, k, j, i + 1))) /
-            coords.Dxc<1>(k, j, i);
+        const auto phi = [&](const int k, const int j, const int i) {
+          return WorkPotential(phi_pack, time_centered, b, k, j, i);
+        };
+        const Real pc = phi(k, j, i);
+        // Per direction: (F_{i-1/2} g_{i-1/2} + F_{i+1/2} g_{i+1/2}) / 2.
+        Real de = (cons.flux(X1DIR, IDN, k, j, i) * (phi(k, j, i - 1) - pc) +
+                   cons.flux(X1DIR, IDN, k, j, i + 1) * (pc - phi(k, j, i + 1))) /
+                  coords.Dxc<1>(k, j, i);
         if (ndim > 1) {
-          de +=
-              (cons.flux(X2DIR, IDN, k, j, i) * (PhiAvg(phi_pack, b, k, j - 1, i) - pc) +
-               cons.flux(X2DIR, IDN, k, j + 1, i) *
-                   (pc - PhiAvg(phi_pack, b, k, j + 1, i))) /
-              coords.Dxc<2>(k, j, i);
+          de += (cons.flux(X2DIR, IDN, k, j, i) * (phi(k, j - 1, i) - pc) +
+                 cons.flux(X2DIR, IDN, k, j + 1, i) * (pc - phi(k, j + 1, i))) /
+                coords.Dxc<2>(k, j, i);
         }
         if (ndim > 2) {
-          de +=
-              (cons.flux(X3DIR, IDN, k, j, i) * (PhiAvg(phi_pack, b, k - 1, j, i) - pc) +
-               cons.flux(X3DIR, IDN, k + 1, j, i) *
-                   (pc - PhiAvg(phi_pack, b, k + 1, j, i))) /
-              coords.Dxc<3>(k, j, i);
+          de += (cons.flux(X3DIR, IDN, k, j, i) * (phi(k - 1, j, i) - pc) +
+                 cons.flux(X3DIR, IDN, k + 1, j, i) * (pc - phi(k + 1, j, i))) /
+                coords.Dxc<3>(k, j, i);
         }
         cons(IEN, k, j, i) += 0.5 * beta_dt * de;
       });

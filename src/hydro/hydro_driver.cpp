@@ -4,7 +4,6 @@
 // Licensed under the BSD 3-Clause License (the "LICENSE").
 //========================================================================================
 
-#include <algorithm>
 #include <limits>
 #include <memory>
 #include <string>
@@ -33,6 +32,17 @@ using namespace parthenon::driver::prelude;
 
 namespace Hydro {
 
+namespace {
+const std::vector<std::string> cons_field{"cons"};
+constexpr int first_diffused_component = IM1;
+
+// Restrict Parthenon's generic WithFluxes updates and refluxing to hydro.
+std::shared_ptr<MeshData<Real>> &ConservedData(std::shared_ptr<MeshData<Real>> &md) {
+  return md->GetParentPointer()->mesh_data.AddShallow("hydro_cons_" + md->StageName(), md,
+                                                      cons_field);
+}
+} // namespace
+
 HydroDriver::HydroDriver(ParameterInput *pin, ApplicationInput *app_in, Mesh *pm)
     : MultiStageDriver(pin, app_in, pm) {
   // fail if these are not specified in the input file
@@ -49,10 +59,7 @@ TaskStatus ResetFluxes(MeshData<Real> *md) {
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
-  // In principle, we'd only need to pack Metadata::WithFluxes here, but
-  // choosing to mirror other use in the code so that the packs are already cached.
-  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
-  auto cons_pack = md->PackVariablesAndFluxes(flags_ind);
+  auto cons_pack = md->PackVariablesAndFluxes(cons_field);
 
   const int ndim = pmb->pmy_mesh->ndim;
   // Using separate loops for each dim as the launch overhead should be hidden
@@ -100,24 +107,24 @@ TaskStatus RKL2StepFirst(MeshData<Real> *md_Y0, MeshData<Real> *md_Yjm1,
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
+  // Diffusion leaves density unchanged. The RKL2 recurrence starts at IM1 to
+  // preserve that density exactly, including for the cached potential.
   // Compute coefficients. Meyer+2014 eq. (18)
   Real mu_tilde_1 = 4. / 3. /
                     (static_cast<Real>(s_rkl) * static_cast<Real>(s_rkl) +
                      static_cast<Real>(s_rkl) - 2.);
 
-  // In principle, we'd only need to pack Metadata::WithFluxes here, but
-  // choosing to mirror other use in the code so that the packs are already cached.
-  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
-  auto Y0 = md_Y0->PackVariablesAndFluxes(flags_ind);
-  auto Yjm1 = md_Yjm1->PackVariablesAndFluxes(flags_ind);
-  auto Yjm2 = md_Yjm2->PackVariablesAndFluxes(flags_ind);
-  auto MY0 = md_MY0->PackVariablesAndFluxes(flags_ind);
+  auto Y0 = md_Y0->PackVariablesAndFluxes(cons_field);
+  auto Yjm1 = md_Yjm1->PackVariablesAndFluxes(cons_field);
+  auto Yjm2 = md_Yjm2->PackVariablesAndFluxes(cons_field);
+  auto MY0 = md_MY0->PackVariablesAndFluxes(cons_field);
 
   // Using separate loops for each dim as the launch overhead should be hidden
   // by enough work over the entire pack and it allows to not use any conditionals.
   parthenon::par_for(
       DEFAULT_LOOP_PATTERN, "RKL first step", parthenon::DevExecSpace(), 0,
-      Y0.GetDim(5) - 1, 0, Y0.GetDim(4) - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+      Y0.GetDim(5) - 1, first_diffused_component, Y0.GetDim(4) - 1, kb.s, kb.e, jb.s,
+      jb.e, ib.s, ib.e,
       KOKKOS_LAMBDA(const int b, const int v, const int k, const int j, const int i) {
         Yjm1(b, v, k, j, i) =
             Y0(b, v, k, j, i) + mu_tilde_1 * tau * MY0(b, v, k, j, i); // Y_1
@@ -136,20 +143,18 @@ TaskStatus RKL2StepOther(MeshData<Real> *md_Y0, MeshData<Real> *md_Yjm1,
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
-  // In principle, we'd only need to pack Metadata::WithFluxes here, but
-  // choosing to mirror other use in the code so that the packs are already cached.
-  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
-  auto Y0 = md_Y0->PackVariablesAndFluxes(flags_ind);
-  auto Yjm1 = md_Yjm1->PackVariablesAndFluxes(flags_ind);
-  auto Yjm2 = md_Yjm2->PackVariablesAndFluxes(flags_ind);
-  auto MY0 = md_MY0->PackVariablesAndFluxes(flags_ind);
+  auto Y0 = md_Y0->PackVariablesAndFluxes(cons_field);
+  auto Yjm1 = md_Yjm1->PackVariablesAndFluxes(cons_field);
+  auto Yjm2 = md_Yjm2->PackVariablesAndFluxes(cons_field);
+  auto MY0 = md_MY0->PackVariablesAndFluxes(cons_field);
 
   const int ndim = pmb->pmy_mesh->ndim;
   // Using separate loops for each dim as the launch overhead should be hidden
   // by enough work over the entire pack and it allows to not use any conditionals.
   parthenon::par_for(
       DEFAULT_LOOP_PATTERN, "RKL other step", parthenon::DevExecSpace(), 0,
-      Y0.GetDim(5) - 1, 0, Y0.GetDim(4) - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+      Y0.GetDim(5) - 1, first_diffused_component, Y0.GetDim(4) - 1, kb.s, kb.e, jb.s,
+      jb.e, ib.s, ib.e,
       KOKKOS_LAMBDA(const int b, const int v, const int k, const int j, const int i) {
         // First calc this step
         const auto &coords = Yjm1.GetCoords(b);
@@ -229,10 +234,11 @@ void AddSTSTasks(TaskCollection *ptask_coll, Mesh *pmesh, BlockList_t &blocks,
     auto &tl = region_calc_fluxes_step_init[i];
     auto &base = pmesh->mesh_data.GetOrAdd("base", i);
     auto &base_bnd = Tracers::HydroExchangeData(base);
+    auto &base_cons = ConservedData(base);
     const auto any = parthenon::BoundaryType::any;
     auto start_bnd = tl.AddTask(none, parthenon::StartReceiveBoundBufs<any>, base_bnd);
     auto start_flxcor_recv =
-        tl.AddTask(none, parthenon::StartReceiveFluxCorrections, base);
+        tl.AddTask(none, parthenon::StartReceiveFluxCorrections, base_cons);
 
     // Reset flux arrays (not guaranteed to be zero)
     auto reset_fluxes = tl.AddTask(none, ResetFluxes, base.get());
@@ -244,18 +250,18 @@ void AddSTSTasks(TaskCollection *ptask_coll, Mesh *pmesh, BlockList_t &blocks,
         tl.AddTask(reset_fluxes, CalcDiffFluxes, hydro_pkg.get(), base.get());
 
     auto send_flx =
-        tl.AddTask(hydro_diff_fluxes, parthenon::LoadAndSendFluxCorrections, base);
+        tl.AddTask(hydro_diff_fluxes, parthenon::LoadAndSendFluxCorrections, base_cons);
     auto recv_flx =
-        tl.AddTask(start_flxcor_recv, parthenon::ReceiveFluxCorrections, base);
-    auto set_flx =
-        tl.AddTask(recv_flx | hydro_diff_fluxes, parthenon::SetFluxCorrections, base);
+        tl.AddTask(start_flxcor_recv, parthenon::ReceiveFluxCorrections, base_cons);
+    auto set_flx = tl.AddTask(recv_flx | hydro_diff_fluxes, parthenon::SetFluxCorrections,
+                              base_cons);
 
     auto &Y0 = pmesh->mesh_data.GetOrAdd("u1", i);
     auto &MY0 = pmesh->mesh_data.GetOrAdd("MY0", i);
     auto &Yjm2 = pmesh->mesh_data.GetOrAdd("Yjm2", i);
 
     auto init_MY0 = tl.AddTask(set_flx, parthenon::Update::FluxDivergence<MeshData<Real>>,
-                               base.get(), MY0.get());
+                               base_cons.get(), ConservedData(MY0).get());
 
     // Initialize Y0 and Y1 and the recursion relation starting with j = 2 needs data from
     // the two preceeding stages.
@@ -298,6 +304,7 @@ void AddSTSTasks(TaskCollection *ptask_coll, Mesh *pmesh, BlockList_t &blocks,
       auto &tl = region_calc_fluxes_step_other[i];
       auto &base = pmesh->mesh_data.GetOrAdd("base", i);
       auto &base_bnd = Tracers::HydroExchangeData(base);
+      auto &base_cons = ConservedData(base);
 
       // Only need boundaries for base as it's the only "active" container exchanging
       // data/fluxes with neighbors. All other containers are passive (i.e., data is only
@@ -305,7 +312,7 @@ void AddSTSTasks(TaskCollection *ptask_coll, Mesh *pmesh, BlockList_t &blocks,
       const auto any = parthenon::BoundaryType::any;
       auto start_bnd = tl.AddTask(none, parthenon::StartReceiveBoundBufs<any>, base_bnd);
       auto start_flxcor_recv =
-          tl.AddTask(none, parthenon::StartReceiveFluxCorrections, base);
+          tl.AddTask(none, parthenon::StartReceiveFluxCorrections, base_cons);
 
       // Reset flux arrays (not guaranteed to be zero)
       auto reset_fluxes = tl.AddTask(none, ResetFluxes, base.get());
@@ -315,11 +322,11 @@ void AddSTSTasks(TaskCollection *ptask_coll, Mesh *pmesh, BlockList_t &blocks,
           tl.AddTask(reset_fluxes, CalcDiffFluxes, hydro_pkg.get(), base.get());
 
       auto send_flx =
-          tl.AddTask(hydro_diff_fluxes, parthenon::LoadAndSendFluxCorrections, base);
+          tl.AddTask(hydro_diff_fluxes, parthenon::LoadAndSendFluxCorrections, base_cons);
       auto recv_flx =
-          tl.AddTask(start_flxcor_recv, parthenon::ReceiveFluxCorrections, base);
-      auto set_flx =
-          tl.AddTask(recv_flx | hydro_diff_fluxes, parthenon::SetFluxCorrections, base);
+          tl.AddTask(start_flxcor_recv, parthenon::ReceiveFluxCorrections, base_cons);
+      auto set_flx = tl.AddTask(recv_flx | hydro_diff_fluxes,
+                                parthenon::SetFluxCorrections, base_cons);
 
       auto &Y0 = pmesh->mesh_data.GetOrAdd("u1", i);
       auto &MY0 = pmesh->mesh_data.GetOrAdd("MY0", i);
@@ -370,11 +377,11 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
 
   const int num_partitions = pmesh->DefaultNumPartitions();
 
-  // calculate agn triggering accretion rate
-  if ((stage == 1) &&
+  const bool reduce_accretion =
       hydro_pkg->AllParams().hasKey("agn_triggering_reduce_accretion_rate") &&
-      hydro_pkg->Param<bool>("agn_triggering_reduce_accretion_rate")) {
-
+      hydro_pkg->Param<bool>("agn_triggering_reduce_accretion_rate");
+  // Calculate the AGN triggering accretion rate.
+  if (stage == 1 && reduce_accretion) {
     // need to make sure that there's only one region in order to MPI_reduce to work
     TaskRegion &single_task_region = tc.AddRegion(1);
     auto &tl = single_task_region[0];
@@ -483,10 +490,22 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
     }
   }
 
-  const bool use_self_gravity =
-      pmesh->packages.Get("self_gravity")->Param<bool>("enabled");
+  const auto &gravity_pkg = pmesh->packages.Get("self_gravity");
+  const bool use_self_gravity = gravity_pkg->Param<bool>("enabled");
+  const auto energy_work =
+      use_self_gravity ? gravity_pkg->Param<SelfGravity::EnergyWork>("energy_work")
+                       : SelfGravity::EnergyWork::none;
+  const Real stage_weight = integrator->gam0[stage - 1];
+  const Real start_weight = integrator->gam1[stage - 1];
+  const Real beta_dt = integrator->beta[stage - 1] * integrator->dt;
+  const Real dfloor = hydro_pkg->Param<Real>("dfloor");
   if (use_self_gravity && stage == 1) {
-    SelfGravity::AddStepStartTasks(tc, pmesh, tm.ncycle);
+    const bool accreted_mass_removed =
+        reduce_accretion &&
+        hydro_pkg->Param<cluster::AGNTriggering>("agn_triggering").remove_accreted_mass_;
+    const bool initial_density_source =
+        accreted_mass_removed || ProblemSourceStrangSplit != nullptr;
+    SelfGravity::AddStepStartTasks(tc, pmesh, initial_density_source);
   }
 
   // Now start the main time integration by resetting the registers
@@ -516,14 +535,16 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
   // note that task within this region that contains one tasklist per pack
   // could still be executed in parallel
   TaskRegion &single_tasklist_per_pack_region = tc.AddRegion(num_partitions);
-  std::vector<TaskID> after_update(num_partitions);
+
   for (int i = 0; i < num_partitions; i++) {
     auto &tl = single_tasklist_per_pack_region[i];
     auto &mu0 = pmesh->mesh_data.GetOrAdd("base", i);
     auto &mu1 = pmesh->mesh_data.GetOrAdd("u1", i);
+    auto &mu0_cons = ConservedData(mu0);
+    auto &mu1_cons = ConservedData(mu1);
 
     auto start_flxcor_recv =
-        tl.AddTask(none, parthenon::StartReceiveFluxCorrections, mu0);
+        tl.AddTask(none, parthenon::StartReceiveFluxCorrections, mu0_cons);
 
     const auto flux_str = (stage == 1) ? "flux_first_stage" : "flux_other_stage";
     FluxFun_t *calc_flux_fun = hydro_pkg->Param<FluxFun_t *>(flux_str);
@@ -544,22 +565,22 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
           hydro_pkg->Param<FirstOrderFluxCorrectFun_t *>("first_order_flux_correct_fun");
       first_order_flux_correct =
           tl.AddTask(calc_flux, first_order_flux_correct_fun, mu0.get(), mu1.get(),
-                     integrator->gam0[stage - 1], integrator->gam1[stage - 1],
-                     integrator->beta[stage - 1] * integrator->dt);
+                     stage_weight, start_weight, beta_dt);
     }
 
-    auto send_flx =
-        tl.AddTask(first_order_flux_correct, parthenon::LoadAndSendFluxCorrections, mu0);
-    auto recv_flx = tl.AddTask(start_flxcor_recv, parthenon::ReceiveFluxCorrections, mu0);
+    auto send_flx = tl.AddTask(first_order_flux_correct,
+                               parthenon::LoadAndSendFluxCorrections, mu0_cons);
+    auto recv_flx =
+        tl.AddTask(start_flxcor_recv, parthenon::ReceiveFluxCorrections, mu0_cons);
     auto set_flx = tl.AddTask(recv_flx | first_order_flux_correct,
-                              parthenon::SetFluxCorrections, mu0);
+                              parthenon::SetFluxCorrections, mu0_cons);
 
     // Combine this stage's final mass fluxes like the update below, before anything
     // (e.g. a final RKL2 step) overwrites the flux arrays.
     TaskID mass_fluxes = set_flx;
     if (flux_based_tracers) {
       mass_fluxes = tl.AddTask(set_flx, Tracers::AccumulateMassFluxes, mu0.get(),
-                               integrator->gam0[stage - 1], integrator->beta[stage - 1]);
+                               stage_weight, integrator->beta[stage - 1]);
     }
 
     // Ito tracers interpolate moments built from the step's mass fluxes, ghosts
@@ -575,65 +596,50 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
                                           Tracers::ApplyItoBoundaryConditions);
     }
 
-    // compute the divergence of fluxes of conserved variables
-    after_update[i] = tl.AddTask(
-        set_flx, parthenon::Update::UpdateWithFluxDivergence<MeshData<Real>>, mu0.get(),
-        mu1.get(), integrator->gam0[stage - 1], integrator->gam1[stage - 1],
-        integrator->beta[stage - 1] * integrator->dt);
-  }
-
-  // Self-gravity (momentum source, Poisson solve, energy source; see
-  // SelfGravity::AddStageTasks) acts between the hydro update and the remaining sources,
-  // in regions of its own because the solve is global. Placing it before the sources
-  // lets a problem source that overwrites the state (e.g. collapse_be holding the
-  // ambient medium at rest) act on the gravity-updated state, and puts the gravity
-  // kick before the stage's boundary exchange, like every other source. Without
-  // self-gravity the sources continue in the same task lists as the update.
-  TaskRegion *sources_region = &single_tasklist_per_pack_region;
-  if (use_self_gravity) {
-    SelfGravity::AddStageTasks(tc, pmesh, integrator->beta[stage - 1] * integrator->dt);
-    sources_region = &tc.AddRegion(num_partitions);
-    std::fill(after_update.begin(), after_update.end(), none);
-  }
-  for (int i = 0; i < num_partitions; i++) {
-    auto &tl = (*sources_region)[i];
-    auto &mu0 = pmesh->mesh_data.GetOrAdd("base", i);
-    // "base" itself unless Ito tracers exchange their moments separately (see below)
-    auto &mu0_bnd = Tracers::HydroExchangeData(mu0);
-
-    const auto any = parthenon::BoundaryType::any;
-    auto start_bnd = tl.AddTask(none, parthenon::StartReceiveBoundBufs<any>, mu0_bnd);
-
-    // Add non-operator split source terms.
-    // Note: Directly update the "cons" variables of mu0 based on the "prim" variables
-    // of mu0 as the "cons" variables have already been updated in this stage from the
-    // fluxes in the previous step.
-    auto source_unsplit = tl.AddTask(after_update[i], AddUnsplitSources, mu0.get(), tm,
-                                     integrator->beta[stage - 1] * integrator->dt);
-
-    auto source_split_first_order = source_unsplit;
-
-    if (stage == integrator->nstages) {
-      // Add final Strang split source terms, i.e., a dt/2 update
-      // IMPORTANT: The tasks should work using `cons` variables as input as in the
-      // final step, `prim` are not updated yet from the flux calculation.
-      auto source_split_strang_final =
-          tl.AddTask(source_unsplit, AddSplitSourcesStrang, mu0.get(), tm);
-
-      // Add operator split source terms at first order, i.e., full dt update
-      // after all stages of the integration.
-      // Not recommended for but allows easy "reset" of variable for some
-      // problem types, see random blasts.
-      source_split_first_order =
-          tl.AddTask(source_split_strang_final, AddSplitSourcesFirstOrder, mu0.get(), tm);
+    auto updated =
+        tl.AddTask(set_flx, parthenon::Update::UpdateWithFluxDivergence<MeshData<Real>>,
+                   mu0_cons.get(), mu1_cons.get(), stage_weight, start_weight, beta_dt);
+    if (use_self_gravity) {
+      updated =
+          tl.AddTask(updated, SelfGravity::ApplyGravityMomentum, mu0.get(), beta_dt);
+      if (energy_work == SelfGravity::EnergyWork::stage) {
+        updated = tl.AddTask(updated, SelfGravity::ApplyGravityEnergy, mu0.get(), beta_dt,
+                             false);
+      }
     }
 
-    // Update ghost cells (local and non local), prolongate and apply bound cond.
-    // TODO(someone) experiment with split (local/nonlocal) comms with respect to
-    // performance for various tests (static, amr, block sizes) and then decide on the
-    // best impl. Go with default call (split local/nonlocal) for now.
-    parthenon::AddBoundaryExchangeTasks(source_split_first_order | start_bnd, tl, mu0_bnd,
-                                        pmesh->multilevel);
+    auto sources = tl.AddTask(updated, AddUnsplitSources, mu0.get(), tm, beta_dt);
+    if (stage == integrator->nstages) {
+      sources = tl.AddTask(sources, AddSplitSourcesStrang, mu0.get(), tm);
+      sources = tl.AddTask(sources, AddSplitSourcesFirstOrder, mu0.get(), tm);
+    }
+    if (use_self_gravity) {
+      // The solve needs the same density that the following stage will use, including
+      // any local mass sources and the floor normally applied during FillDerived.
+      if (dfloor > 0.0) tl.AddTask(sources, ApplyDensityFloor, mu0.get(), dfloor);
+    } else {
+      auto &bnd = Tracers::HydroExchangeData(mu0);
+      const auto any = parthenon::BoundaryType::any;
+      auto start_bnd = tl.AddTask(none, parthenon::StartReceiveBoundBufs<any>, bnd);
+      parthenon::AddBoundaryExchangeTasks(sources | start_bnd, tl, bnd,
+                                          pmesh->multilevel);
+    }
+  }
+
+  if (use_self_gravity) {
+    SelfGravity::AddSolvePoissonTasks(tc, pmesh);
+    auto &region = tc.AddRegion(num_partitions);
+    for (int i = 0; i < num_partitions; ++i) {
+      auto &tl = region[i];
+      auto &md = pmesh->mesh_data.GetOrAdd("base", i);
+      auto &bnd = Tracers::HydroExchangeData(md);
+      TaskID source = none;
+      if (energy_work == SelfGravity::EnergyWork::time_centered) {
+        source =
+            tl.AddTask(none, SelfGravity::ApplyGravityEnergy, md.get(), beta_dt, true);
+      }
+      parthenon::AddBoundaryExchangeTasks(source, tl, bnd, pmesh->multilevel);
+    }
   }
 
   TaskRegion &single_tasklist_per_pack_region_3 = tc.AddRegion(num_partitions);
@@ -648,8 +654,6 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
   // then the STS tasks should be updated to not assume prim and cons are in sync.
   if (diffint == DiffInt::rkl2 && stage == integrator->nstages) {
     AddSTSTasks(&tc, pmesh, blocks, 0.5 * tm.dt);
-    // The STS runs after the last Poisson solve and wipes grav.phi (see there).
-    if (use_self_gravity) SelfGravity::AddRestorePhiTasks(tc, pmesh);
   }
 
   // Single task in single (serial) region to reset global vars used in reductions in the

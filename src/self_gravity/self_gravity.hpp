@@ -47,42 +47,22 @@ namespace SelfGravity {
   }
 
 namespace grav {
-SG_VARIABLE(grav, phi);      // solver variable; holds the latest solve
-SG_VARIABLE(grav, rhs);      // 4 pi G (rho - rho_mean)
-SG_VARIABLE(grav, phi_prev); // potential of the start-of-stage density
-SG_VARIABLE(grav, phi0);     // potential of the start-of-step density
+SG_VARIABLE(grav, phi);  // latest Poisson solution
+SG_VARIABLE(grav, rhs);  // 4 pi G (rho - rho_mean)
+SG_VARIABLE(grav, phi0); // step-start potential for VL2
 } // namespace grav
+
+enum class EnergyWork { none, stage, time_centered };
 
 // Package registration, called from Hydro::ProcessPackages.
 std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin);
 
-// The coupling follows Mullen, Hanawa & Gammie (2021, ApJS 252, 30), their VL2 algorithm
-// (Sect. 3.1). Within every integrator stage l, after the hydro update:
-//   1. momentum += beta dt rho^(l-1) g^(l-1)      (start-of-stage density and gravity)
-//   2. solve for phi^(l) from the updated density rho^(l)
-//   3. energy   += beta dt F_rho . (g^(0) + g^(l)) / 2
-// Step 3 is exactly the divergence of a gravitational energy flux, so total energy
-// (kinetic + thermal + magnetic + gravitational) is conserved to round-off whenever the
-// last stage restarts from the start-of-step state (vl2, rk1). phi^(l-1) and phi^(0) are
-// kept in grav.phi_prev and grav.phi0, which (unlike grav.phi) are neither
-// Independent nor carry fluxes, so the hydro and super-time-stepping updates, which
-// select variables by those flags, never touch them.
-
-// Before the first stage of a step: ensure grav.phi_prev is the potential of the
-// start-of-step density (solving for it on a fresh start and after the mesh changed)
-// and copy it into grav.phi0.
-void AddStepStartTasks(TaskCollection &tc, Mesh *pmesh, const int ncycle);
-
-// Steps 1-3 above, after the stage's hydro update and before its boundary exchange.
-void AddStageTasks(TaskCollection &tc, Mesh *pmesh, const Real beta_dt);
-
-// Solve for grav.phi from the current conserved density and copy it into grav.phi_prev.
+// Solve for grav.phi from the current conserved density and exchange its ghosts.
 void AddSolvePoissonTasks(TaskCollection &tc, Mesh *pmesh);
 
-// After the end-of-step super-time-stepping: copy grav.phi_prev back into grav.phi. The
-// RKL2 steps update every Independent field with fluxes and reset grav.phi from "u1",
-// which never holds the potential, so without this outputs and restarts get phi = 0.
-void AddRestorePhiTasks(TaskCollection &tc, Mesh *pmesh);
+// Rebuild the starting potential when the cache is invalid and save the potential
+// of the step-start density for time-centered gravity work.
+void AddStepStartTasks(TaskCollection &tc, Mesh *pmesh, bool initial_density_source);
 
 // Problem-specific hook applied to grav.rhs once it has been assembled, e.g. to exclude
 // part of the domain from the gravitating mass. nullptr (the default, set in main.cpp)
@@ -90,16 +70,20 @@ void AddRestorePhiTasks(TaskCollection &tc, Mesh *pmesh);
 using PoissonSourceMaskFun_t = std::function<void(MeshData<Real> *md)>;
 extern PoissonSourceMaskFun_t ProblemPoissonSourceMask;
 
+// Barotropic problems replace the stage energy in their unsplit source.
+extern bool ProblemResetsEnergy;
+
 // rhs = 4 pi G (rho - rho_mean) on the interior cells, from the conserved
 // density. An explicit task rather than a FillDerived callback, so its ordering is fixed
 // by the task graph and not by the hash order of the package dictionary.
-TaskStatus FillPoissonRHS(MeshData<Real> *md);
+TaskStatus FillPoissonRHS(MeshData<Real> *md, MeshData<Real> *md_solver_rhs);
 
-// Step 1: momentum source from grav.phi_prev and the start-of-stage density ("prim").
+// Momentum source from the start-of-stage density and cached potential.
 TaskStatus ApplyGravityMomentum(MeshData<Real> *md, const Real beta_dt);
 
-// Step 3: energy source from the stage's mass fluxes and (grav.phi0 + grav.phi) / 2.
-TaskStatus ApplyGravityEnergy(MeshData<Real> *md, const Real beta_dt);
+// Runge-Kutta methods use the stage-start acceleration. VL2 averages the step-start
+// and new potentials.
+TaskStatus ApplyGravityEnergy(MeshData<Real> *md, Real beta_dt, bool time_centered);
 
 } // namespace SelfGravity
 
