@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # Self-gravity
 
 AthenaPK can evolve gas under its own gravity on Cartesian meshes with uniform resolution,

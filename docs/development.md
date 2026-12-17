@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # AthenaPK developer guide
 
 ## Formatting code

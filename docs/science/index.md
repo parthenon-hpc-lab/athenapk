@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # Science highlights
 
 - The [XMAGNET overview](https://doi.org/10.3847/1538-4357/adde45) uses AthenaPK to study

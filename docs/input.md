@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # Input (parameter) files
 
 ## Hydro/MHD

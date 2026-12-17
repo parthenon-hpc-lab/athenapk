@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # Developer guide
 
 See the [contributor guide](https://github.com/parthenon-hpc-lab/athenapk/blob/main/CONTRIBUTING.md)

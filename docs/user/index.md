@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # User guide
 
 Start with the [input-file guide](../input.md) to configure the solver and physics.

@@ -1,5 +1,3 @@
-# This file was made in part with generative AI.
-
 project = "AthenaPK"
 author = "The Athena Parthenon Collaboration"
 

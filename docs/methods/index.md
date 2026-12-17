@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # Numerical methods
 
 The [input-file guide](../input.md) describes the available Riemann solvers,

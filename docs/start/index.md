@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # Start here
 
 Use the [installation and run instructions](https://github.com/parthenon-hpc-lab/athenapk#installation)

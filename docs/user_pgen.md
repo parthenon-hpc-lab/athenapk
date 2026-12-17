@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # Custom problem generators
 
 Different simulation setups in AthenaPK are controlled via the so-called problem generators.

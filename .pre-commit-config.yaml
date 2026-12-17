@@ -1,5 +1,3 @@
-# This file was made in part with generative AI
-#
 # Single source of truth for the formatting (clang-format, black) and linting (cpplint)
 # tools and their versions. Used both locally and by the "Check Formatting" CI workflow.
 #

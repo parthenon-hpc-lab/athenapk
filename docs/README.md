@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # AthenaPK documentation
 
 Browse the [documentation site](https://parthenon-hpc-lab.github.io/athenapk/) or use

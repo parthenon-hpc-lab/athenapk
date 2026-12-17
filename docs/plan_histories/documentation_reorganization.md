@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # AthenaPK documentation reorganization plan
 
 Keep the documentation source in AthenaPK’s `docs/` directory and review it with the code and input files it describes. Publish the same source as a searchable, versioned GitHub Pages site. Organize it into **Start here**, **User guide**, **Numerical methods**, **Developer guide**, and **Science highlights**.

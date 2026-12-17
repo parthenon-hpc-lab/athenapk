@@ -4,8 +4,6 @@ author: Ben Wibking
 date: February 12, 2024
 ---
 
-<!-- This file was made in part with generative AI. -->
-
 # Cooling function conventions
 
 ## Summary

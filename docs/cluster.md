@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # Galaxy Cluster and Cluster-like Problem Setup
 
 This problem generator initializes an isolated ideal galaxy cluster (or a
