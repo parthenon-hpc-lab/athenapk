@@ -2,6 +2,8 @@
 
 AthenaPK: a performance portable version based on [Athena++](https://github.com/PrincetonUniversity/athena),  [Parthenon](https://github.com/parthenon-hpc-lab/parthenon) and [Kokkos](https://github.com/kokkos/kokkos).
 
+[Documentation site](https://parthenon-hpc-lab.github.io/athenapk/) · [Documentation in this checkout](docs/README.md)
+
 ## Overview
 
 It is highly recommended to only use AthenaPK with the Kokkos and Parthenon versions that are provided by the submodules (see [building](#building)) and to build everything (AthenaPK, Parthenon, and Kokkos) together from source.
@@ -58,7 +60,7 @@ please either
 
 ##### Required
 
-* CMake 3.13 or greater
+* CMake 3.22 or greater
 * C++20 compatible compiler
 * Parthenon (using the submodule version provided by AthenaPK)
 * Kokkos (using the submodule version provided by AthenaPK)
@@ -86,24 +88,26 @@ Obtain all (AthenaPK, Parthenon, and Kokkos) sources
 Most of the general build instructions and options for Parthenon (see [here](https://parthenon-hpc-lab.github.io/parthenon/develop/src/building.html)) also apply to AthenaPK.
 The following examples are a few standard cases.
 
-Most simple configuration (only CPU, no MPI).
-The `Kokkos_ARCH_...` parameter should be adjusted to match the target machine where AthenaPK will be executed.
-A full list of architecture keywords is available on the [Kokkos wiki](https://kokkos.org/kokkos-core-wiki/get-started/configuration-guide.html#keywords-arch).
+For a serial (not optimized) CPU build with HDF5 output, install the serial HDF5 library and run
+the following commands from the repository root.
+Note that this is just an example as typical use cases for AthenaPK include parallel (MPI) runs on GPUs.
 
-    # configure with enabling Intel Broadwell or similar architecture (AVX2) instructions
-    cmake -S. -Bbuild-host -DKokkos_ARCH_BDW=ON -DPARTHENON_DISABLE_MPI=ON
-    # now build with
-    cd build-host && make
-    # or alternatively
-    cmake --build build-host
+```bash
+cmake -S . -B build-host -DKokkos_ENABLE_SERIAL=ON \
+  -DPARTHENON_DISABLE_MPI=ON -DPARTHENON_DISABLE_HDF5=OFF \
+  -DPARTHENON_DISABLE_OPENPMD=ON -DAthenaPK_ENABLE_TESTING=OFF
+cmake --build build-host --target athenaPK
+```
 
-If `cmake` has troubling finding the HDF5 library (which is required for writing analysis outputs or
-restartings simulation) an additional hint to the location of the library can be provided via
-`-DHDF5_ROOT=/path/to/local/hdf5` on the first `cmake` command for configuration.
+For an optimized build, select the `Kokkos_ARCH_...` setting for the target system.
+See the [Kokkos architecture keywords](https://kokkos.org/kokkos-core-wiki/get-started/configuration-guide.html#keywords-arch).
 
-An Intel Skylake system (AVX512 instructions) with NVidia Volta V100 GPUs and with MPI enabled (the latter is the default option, so they don't need to be specified)
+If CMake has trouble finding HDF5, set `-DHDF5_ROOT=/path/to/local/hdf5` at configure time.
+An MPI build requires a parallel HDF5 installation for HDF5 output.
 
-    cmake -S. -Bbuild-gpu -DKokkos_ARCH_SKX=ON -DKokkos_ENABLE_CUDA=ON -DKokkos_ARCH_VOLTA70=ON
+An Intel Skylake system (AVX512 instructions) with NVidia Volta A100 GPUs and with MPI enabled (the latter is the default option, so they don't need to be specified)
+
+    cmake -S. -Bbuild-gpu -DKokkos_ARCH_SKX=ON -DKokkos_ENABLE_CUDA=ON -DKokkos_ARCH_AMPERE80=ON
     # now build with
     cd build-gpu && make
     # or alternatively build with
@@ -113,7 +117,8 @@ An Intel Skylake system (AVX512 instructions) with NVidia Volta V100 GPUs and wi
 
 Some example input files are provided in the [inputs](inputs/) folder.
 
-    # for a simple linear wave test run
+    # From the repository root, enter the build directory and run a linear wave test
+    cd build-host
     ./bin/athenaPK -i ../inputs/linear_wave3d.in
 
     # to run a convergence test:

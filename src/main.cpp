@@ -2,8 +2,6 @@
 // Copyright (c) 2020-2021, Athena Parthenon Collaboration. All rights reserved.
 // Licensed under the 3-Clause License (the "LICENSE");
 //========================================================================================
-// This file was made in part with generative AI (Claude Sonnet 5).
-//========================================================================================
 
 #include <sstream>
 

@@ -23,4 +23,4 @@ detail.  Why is this change required?  What problem does it solve?-->
   - [ ] PR is marked as breaking
   - [ ] Short summary API changes at the top of the PR (plus optionally with an automated update/fix script)
 - [ ] Docs build
-- [ ] Any contribution that was created or modified with the assistance of generative AI is disclosed here and in code following the [guidelines](https://github.com/parthenon-hpc-lab/athenapk/blob/main/CONTRIBUTING.md#use-of-agentic-coding)
+- [ ] Any contribution that was created or modified with the assistance of generative AI is disclosed in this PR description following the [guidelines](https://github.com/parthenon-hpc-lab/athenapk/blob/main/CONTRIBUTING.md#use-of-agentic-coding)

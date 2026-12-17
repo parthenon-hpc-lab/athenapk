@@ -42,7 +42,7 @@ along all other problem generators.
 
 In addition to the `ProblemGenerator` that initializes the data, other callback functions exists
 that allow to modify the behavior of AthenaPK on a problem specific basis.
-See [Callback functions](#Callback-functions)] below for available options.
+See [Callback functions](#callback-functions) below for available options.
 
 ### 6. (Optional but most likely required) Write an input file
 
@@ -145,7 +145,7 @@ This can be achieved via modifying the AthenaPK "package" (currently called
 void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg)
 ```
 
-For example, the [src/pgen/turbulence.cpp](../[src/pgen/turbulence.cpp]) problem generator
+For example, the [src/pgen/turbulence.cpp](../src/pgen/turbulence.cpp) problem generator
 add an additional field (here for an acceleration field) by calling
 ```c++
   Metadata m({Metadata::Cell, Metadata::Derived, Metadata::OneCopy},

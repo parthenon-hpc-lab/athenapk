@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # AthenaPK Contributor Guide
 
 The following sections cover the current guidelines that all users and developers are
@@ -132,9 +130,7 @@ were discussed in March 2026 during a
 They are subject to live evaluation and may change in the future.
 
 In general, there are no limitations to the use of agentic coding/LLMs/... given that
-- the usage is disclosed
-  - by adding `// This file was made in part with generative AI` to the file, and
-  - by clearly stating the extent of usage in the PR description
+- the usage is disclosed (by clearly stating the extent of usage in the PR description)
 - the person submitting the PR keeps ownership/responsiblity of all changes (i.e., conducts a thorough review themself)
 
 In addition, the following recommendations should be followed

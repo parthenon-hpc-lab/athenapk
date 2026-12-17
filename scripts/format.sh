@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# This file was made in part with generative AI
-#
 # Formats all tracked C++ and Python files.
 #
 # By default, the clang-format and black versions pinned in .pre-commit-config.yaml are
