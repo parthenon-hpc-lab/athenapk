@@ -57,12 +57,15 @@ mean and one matching reduction per rank. After subtracting the mean, the option
 `ProblemPoissonSourceMask` callback can modify `grav_rhs`. The task then copies the
 assembled interior source into the solver's RHS container. [RHS task](../../src/self_gravity/self_gravity.cpp).
 
-A temporary pre-solve check reduces the global squared norm of the assembled RHS,
-including any problem mask. It uses the same `volume_weight` setting as BiCGSTAB and
-stops on zero or non-finite norm before entering the solver. This catches the exactly
-zero RHS that would otherwise trigger a BiCGSTAB division by zero. After the solve,
-AthenaPK requires a finite initial and final RMS residual and applies the same
-stopping threshold as the solver,
+The pre-solve check reduces the global squared norm of the assembled RHS, including
+any problem mask, using BiCGSTAB's `volume_weight` setting. If the norm is zero, a
+second reduction checks for nonzero cells whose contribution could have underflowed.
+For an identically zero RHS, AthenaPK clears the interior potential in the solver's
+warm-start container and skips the Krylov solve. The usual ghost exchange and copy
+to `base` publish the zero solution. A non-finite squared norm or a squared norm that
+underflows to zero stops the run before entering BiCGSTAB. After a nonzero-source solve,
+AthenaPK requires a finite initial and final RMS residual and applies the same stopping
+threshold as the solver,
 
 $$
 r_{\mathrm{final}} < \max(\epsilon_{\mathrm{abs}},\epsilon_{\mathrm{rel}}\,r_{\mathrm{initial}}).
@@ -93,7 +96,7 @@ density unchanged and can reuse the potential. [Gravity fields](../../src/self_g
 At the start of a step, `AddStepStartTasks` rebuilds the potential on the first step of
 a fresh or restarted run, after remeshing, or when the driver detects a step-start source
 that may change density. The latter covers removal of accreted gas and a registered
-problem-specific Strang source. The solve is scheduled after the initial split tasks.
+problem-specific Strang source. The update is scheduled after the initial split tasks.
 Gravity fields are reconstructed from conserved density on restart. A regular step reuses
 the previous step's final potential. After any rebuild, VL2 saves the step-start field
 in `grav_phi0`. [Cache and restart logic](../../src/self_gravity/self_gravity_driver.cpp),
@@ -108,9 +111,9 @@ The stage order is as follows.
    the stage's corrected mass fluxes.
 3. Run unsplit problem sources. On the final stage, also run the trailing split
    sources. Apply any density floor before assembling the source for Poisson.
-4. Solve for the new potential, validate convergence, exchange its ghosts, and
-   copy the field back to the base state. For VL2, evaluate the work using the average
-   of the step-start and new potential and the current stage's corrected mass fluxes.
+4. Compute the new potential, exchange its ghosts, and copy the field back to the
+   base state. For VL2, evaluate the work using the average of the step-start and new
+   potential and the current stage's corrected mass fluxes.
 5. Exchange hydro boundaries and regenerate primitives for the next stage.
 
 The explicit Poisson task makes the source independent of package callback ordering.
@@ -118,8 +121,8 @@ The new solution supplies the next stage's acceleration, including the first sta
 the next step. [Stage scheduling](../../src/hydro/hydro_driver.cpp),
 [gravity source terms](../../src/self_gravity/self_gravity.cpp).
 
-| Integrator | Solves per regular step | Potential used for work |
-|------------|------------------------|-------------------------|
+| Integrator | Potential updates per regular step | Potential used for work |
+|------------|------------------------------------|-------------------------|
 | `rk1` | 1 | Step-start potential |
 | `vl2` | 2 | Average of step-start and updated potential in each stage |
 | `rk2` | 2 | Stage-start potential |
@@ -127,8 +130,9 @@ the next step. [Stage scheduling](../../src/hydro/hydro_driver.cpp),
 | `rk34` | 4 | Stage-start potential |
 | `rk4` | 5 | Stage-start potential |
 
-A cache rebuild adds one solve. The `rk34` and `rk4` entries describe routing through
-the shared stage-local work path. The slab convergence matrix covers `vl2`, `rk2`, and
+A cache rebuild adds one potential update. Each update uses one BiCGSTAB solve when
+the source is nonzero. The `rk34` and `rk4` entries describe routing through the shared
+stage-local work path. The slab convergence matrix covers `vl2`, `rk2`, and
 `rk3`. [Parthenon stage counts](https://github.com/parthenon-hpc-lab/parthenon/blob/v26.10/src/time_integration/low_storage_integrator.cpp).
 
 ### Momentum and energy work
@@ -215,10 +219,12 @@ cases. The translating AMR case measured orders of 1.72 in potential, 1.90 in ac
 and 2.01 in gas energy. The serial and MPI CI jobs collect `convergence.png`.
 [CTest registration](../../tst/regression/CMakeLists.txt), [CI workflow](../../.github/workflows/ci.yml).
 
-Development smoke checks exercised an exactly zero RHS in serial and with two ranks, a
-forced one-iteration nonconvergence, and Jeans refinement with wide inactive dimensions.
-The guard stopped the first two cases with diagnostics and the 1D mesh retained its
-initial eight blocks.
+Serial and two-rank Jeans smoke runs with zero perturbation skipped BiCGSTAB and
+produced zero potential. The turbulence smoke run skipped the solver while the
+source was zero and used it once density fluctuations developed. Other development
+checks exercised a forced one-iteration nonconvergence and Jeans refinement with wide
+inactive dimensions. The convergence check stopped the first case with a diagnostic
+and the 1D mesh retained its initial eight blocks.
 
 ### Jeans dispersion and earlier VL2 convergence
 

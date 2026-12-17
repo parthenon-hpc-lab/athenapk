@@ -28,9 +28,9 @@ absolute_residual_tolerance = 1.0e-10
 relative_residual_tolerance = 1.0e-6
 ```
 
-The potential is solved once per hydro stage. The first step of a fresh or restarted run,
+The potential is updated once per hydro stage. The first step of a fresh or restarted run,
 a step after remeshing, and steps with split sources that may change the starting density
-need one additional solve before their first stage.
+need one additional potential update before their first stage.
 
 ### Gravitational constant
 
@@ -81,9 +81,10 @@ must meet either `absolute_residual_tolerance` or `relative_residual_tolerance` 
 the initial RMS residual. Explicit absolute and relative tolerances can both be active.
 
 AthenaPK stops if a residual is non-finite or the solve misses both tolerances. The error
-reports the residual and required tolerance. AthenaPK also stops before BiCGSTAB if the
-global source norm is zero or non-finite. An exactly uniform density with mean subtraction
-can produce a zero source.
+reports the residual and required tolerance. If the assembled source is zero throughout
+the mesh, AthenaPK sets the potential to zero and skips BiCGSTAB. This can occur for
+uniform density with mean subtraction. A non-finite squared source norm or a squared norm
+that underflows to zero for a nonzero source remains an error.
 
 ## Input parameter summary
 
