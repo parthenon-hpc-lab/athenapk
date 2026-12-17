@@ -1,3 +1,5 @@
+<!-- This file was made in part with generative AI. -->
+
 # Input (parameter) files
 
 ## Hydro/MHD
@@ -114,7 +116,7 @@ defaults to the hyperbolic value if not set.
 
 In the RKL2 case, the global timestep is not limited by the diffusive processes by default.
 However, as reported by [^V+17] a large number of stages
-($`s \approx \sqrt(\Delta t_{hyp}/\Delta t_{par}) \geq 20`$) in the supertimestepping
+($s \approx \sqrt(\Delta t_{hyp}/\Delta t_{par}) \geq 20$) in the supertimestepping
 (in combination with anisotropic, limited diffusion) may lead to a loss in accuracy, which
 is why the difference between hyperbolic and parabolic timesteps can be limited by
 `diffusion/rkl2_max_dt_ratio=...` and a warning is shown if the ratio is above 400.
@@ -132,29 +134,37 @@ the local magnetic field direction typically being much stronger than the flux p
 
 From a theoretical point of view, thermal conduction is included in the system of MHD equations by an additional
 term in the total energy equation:
-```math
+
+$$
 \delta_t E + \nabla \cdot (... + \mathbf{F}_\mathrm{c})
-```
-where the full thermal conduction flux $`\mathbf{F}_\mathrm{c}`$ contains both the classic thermal conduction
-```math
+$$
+
+where the full thermal conduction flux $\mathbf{F}_\mathrm{c}$ contains both the classic thermal conduction
+
+$$
 \mathbf{F}_\mathrm{classic} = - \kappa \mathbf{\hat b} (\mathbf{\hat b \cdot \nabla T})
-```
+$$
+
 as well as the saturated flux (as introduced by [^CM77])
-```math
+
+$$
 \mathbf{F}_\mathrm{sat} = - 5 \phi \rho^{-1/2} p^{3/2} \mathrm{sgn}(\mathbf{\hat b \cdot \nabla T}) \mathbf{\hat b}
-```
+$$
+
 
 From an implementation point of view, two options implemented and can be configured within a `<diffusion>` block in the input file.
 The diffusive fluxes are implemented in an unsplit fashion, i.e., they are added to the hyperbolic fluxes in each stage of
 the integration step (before flux correction in case of AMR, and calculating the flux divergence).
-Moreover, they are implemented explicitly, i.e., they add a (potentially very restrictive) constraint to the timestep due to the scaling with $`\propto \Delta_x^2`$.
+Moreover, they are implemented explicitly, i.e., they add a (potentially very restrictive) constraint to the timestep due to the scaling with $\propto \Delta_x^2$.
 Finally, we employ limiters for calculating the temperature gradients following Sharma & Hammett (2007)[^SH07].
 This prevents unphysical conduction against the gradient, which may be introduced because the off-axis gradients are not centered on the interfaces.
 Similarly, to account for the different nature of classic and saturated fluxes (parabolic and hyperbolic, respectively),
 we follow [^M+12] and use a smooth transition
-```math
+
+$$
 \mathbf{F}_\mathrm{c} = \frac{q}{q + F_\mathrm{classic}} \mathbf{F}_\mathrm{classic} \quad \mathrm{with} \quad q = 5 \phi \rho^{-1/2} p^{3/2}
-```
+$$
+
 and upwinding of the hyperbolic, saturated fluxes.
 
 To enable thermal conduction, set
@@ -168,13 +178,13 @@ In addition the coefficient (or diffusivity) needs to be set
 
 Parameter: `conduction_coeff` (string)
 - `spitzer` : Anisotropic thermal conduction with a temperature dependent classic Spitzer thermal conductivity
-  $`\kappa (T) = c_\kappa T^{5/2} \mathrm{erg/s/K/cm}`$ and
-  $`c_\kappa`$ being constant prefactor (set via the additional `diffusion/spitzer_cond_in_erg_by_s_K_cm` parameter with a default value of $`4.6\times10^{-7}`$ which assumes a fully ionized hydrogen plasma [^CM77] with $`\ln \lambda = 40`$ approximating ICM conditions). Note, as indicated by the units in the input parameter name, this kind of thermal conductivity requires a full set of units
+  $\kappa (T) = c_\kappa T^{5/2} \mathrm{erg/s/K/cm}$ and
+  $c_\kappa$ being constant prefactor (set via the additional `diffusion/spitzer_cond_in_erg_by_s_K_cm` parameter with a default value of $4.6\times10^{-7}$ which assumes a fully ionized hydrogen plasma [^CM77] with $\ln \lambda = 40$ approximating ICM conditions). Note, as indicated by the units in the input parameter name, this kind of thermal conductivity requires a full set of units
   to be defined for the simulation.
 - `fixed` : Contrary to a temperature dependent conductivity, a simple thermal diffusivity can be used instead for which
-the conduction flux is $`\mathbf{F} = - \chi \rho \mathbf{\hat b} (\mathbf{\hat b \cdot \nabla \frac{p_\mathrm{th}}{\rho}})`$
-Here, the strength, $`\chi`$, is controlled via the additional `thermal_diff_coeff_code` parameter in code units.
-Given the dimensions of $`L^2/T`$ it is referred to a thermal diffusivity rather than thermal conductivity.
+the conduction flux is $\mathbf{F} = - \chi \rho \mathbf{\hat b} (\mathbf{\hat b \cdot \nabla \frac{p_\mathrm{th}}{\rho}})$
+Here, the strength, $\chi$, is controlled via the additional `thermal_diff_coeff_code` parameter in code units.
+Given the dimensions of $L^2/T$ it is referred to a thermal diffusivity rather than thermal conductivity.
 
 Parameter: `conduction_sat_phi` (float)
 - Default value 0.3\
@@ -223,48 +233,52 @@ ohm_diff_coeff_code = 0.25  # fixed coefficent of the magnetic (ohmic) diffusivi
 ### Additional MHD options in `<hydro>` block
 
 Parameter: `glmmhd_source` (string)
-- `dedner_plain` (default): Basic Dedner+2002[^D02] source function, i.e., right hand side is only defined for $`\delta_t \psi`$ with $`- (c_h^2/ c_p^2) \psi`$.
+- `dedner_plain` (default): Basic Dedner+2002[^D02] source function, i.e., right hand side is only defined for $\delta_t \psi$ with $- (c_h^2/ c_p^2) \psi$.
 - `dedner_extended` :  Extended Dedner+2002[^D02] source function, i.e., additional terms on the right hand side that also modify the momentum and total energy density fields.
 This formulation is not conservative any more, however, potentially results in
 _"a more robust scheme in presence of strong discontinuity propagating through highly magnetized environment more robus solution"_[^MT10].
 
 Parameter: `glmmhd_alpha` (float)
 - Real value between 0 and 1. (default: 0.1)\
-Corresponds to the ratio of diffusive, $`T_d`$ to advective $`T_a`$ timescales of the divergence cleaning.
-Dedner+2002[^D02] suggested to use a grid independent value of $`c_p^2/c_h=0.18`$ to determine $`c_p`$ in the source term.
+Corresponds to the ratio of diffusive, $T_d$ to advective $T_a$ timescales of the divergence cleaning.
+Dedner+2002[^D02] suggested to use a grid independent value of $c_p^2/c_h=0.18$ to determine $c_p$ in the source term.
 However, Mignone & Tzeferacos2010[^MT10] pointed out that this is not a dimensionless quantify.
-For this reason, they defined $`\alpha = \Delta_x c_h / c_p^2`$ and update $`\psi`$ numerically with
-```math
+For this reason, they defined $\alpha = \Delta_x c_h / c_p^2$ and update $\psi$ numerically with
+
+$$
 \psi^{n+1} = \psi^n \mathrm{exp}(- \alpha \Delta_t c_h / \Delta_x),
-```
+$$
+
 see their equation (27).
-This result in a self consistent ratio of timescale: $`\alpha = T_d / T_a`$ with
-$`T_d = \Delta_x^2 / c_p^2`$ and $`T_a = \Delta_x / c_h`$.
+This result in a self consistent ratio of timescale: $\alpha = T_d / T_a$ with
+$T_d = \Delta_x^2 / c_p^2$ and $T_a = \Delta_x / c_h$.
 We implemented this apporoach.
-In practice (for the choice of setting the divergence cleaning speed described below), the argument of the exponential reduces to $`-c_{cfl} \alpha`$ if $`\Delta_t`$ is the global timestep constrained by the hyperbolic timestep.
+In practice (for the choice of setting the divergence cleaning speed described below), the argument of the exponential reduces to $-c_{cfl} \alpha$ if $\Delta_t$ is the global timestep constrained by the hyperbolic timestep.
 If, for example, the global timestep is further restricted by an explicit diffusive process, then this "shortcut" does not apply.
-**Note**, the optimal choice for $`\alpha`$ is a problem dependent.
+**Note**, the optimal choice for $\alpha$ is a problem dependent.
 
-##### Side note on setting the divergence cleaning speed
+#### Side note on setting the divergence cleaning speed
 
-The cleaning speed $`c_h`$ at which the divergence errors are transported can be defined locally and globally.
+The cleaning speed $c_h$ at which the divergence errors are transported can be defined locally and globally.
 Typically the latter approach is chosen (e.g., [^D02],[^MT10], [^D18]) because of its simplicity: no additional handling of a spatially varying quantity is required.
 We follow the same approach in our implementation.
 
 
 We set the cleaning speed following the original paper by Dedner+2002[^D02] to
-```math
+
+$$
 c_h = c_{cfl} \mathrm{min}_\Omega (\Delta_{x_1}, \Delta_{x_2}, \Delta_{x_2}) / \Delta_t
-```
-where $`\mathrm{min}_\Omega`$ corresponds to the minimum cell extent in the entire simulation domain.
-This definitions results in the maximum $`c_h`$ that is compatible with the hyperbolic timestep $`\Delta_t`$.
+$$
+
+where $\mathrm{min}_\Omega$ corresponds to the minimum cell extent in the entire simulation domain.
+This definitions results in the maximum $c_h$ that is compatible with the hyperbolic timestep $\Delta_t$.
 In other words, no new timestep restriction is introduced.
 
-For uniform mesh simulations this $`c_h`$ directly corresponds to the global maxium signal speed
-$`\lambda_{\mathrm{max},\Omega} = \mathrm{max}_\Omega (|u_{x_1}| + c_{f,1}, |u_{x_2}| + c_{f,2},|u_{x_3}| + c_{f,3})`$.
+For uniform mesh simulations this $c_h$ directly corresponds to the global maxium signal speed
+$\lambda_{\mathrm{max},\Omega} = \mathrm{max}_\Omega (|u_{x_1}| + c_{f,1}, |u_{x_2}| + c_{f,2},|u_{x_3}| + c_{f,3})$.
 For static/adaptive mesh refinement simulations the dependency on the global, minimum cell extent is important
-because $`\lambda_\mathrm{max}`$ could be larger on a coarse block than on a fine block so that using the global
-$`c_h = \lambda_\mathrm{max}`$ could violate the CFL condition on finer level.
+because $\lambda_\mathrm{max}$ could be larger on a coarse block than on a fine block so that using the global
+$c_h = \lambda_\mathrm{max}$ could violate the CFL condition on finer level.
 
 [^D02]:
     A. Dedner, F. Kemm, D. Kröner, C.-D. Munz, T. Schnitzer, and M. Wesenberg, “Hyperbolic Divergence Cleaning for the MHD Equations,” Journal of Computational Physics, vol. 175, no. 2, Art. no. 2, 2002, doi: https://doi.org/10.1006/jcph.2001.6961.
@@ -455,7 +469,7 @@ All parameters below are prefixed with the population's name, `SWARM_NAME_`:
 | --- | --- | --- |
 | `initial_num_tracers_per_cell` | `tracers/initial_num_tracers_per_cell`, or 0 if unset | Number of tracers per cell seeded by `initial_seed_method = random_per_block`. |
 | `initial_rng_seed` | `tracers/initial_rng_seed`, or 0 if unset | Seed of the population's random draws, see [Initial Seeding](#initial-seeding). |
-| `reference_level` | -1 (disabled) | Refinement level, relative to the root grid, for which the per-cell seeding and injection numbers are given. They are scaled by $`2^{n_\mathrm{dim}(\ell_\mathrm{ref} - \ell)}`$ in a block at level $`\ell`$, so the number of tracers per unit volume does not depend on the level. |
+| `reference_level` | -1 (disabled) | Refinement level, relative to the root grid, for which the per-cell seeding and injection numbers are given. They are scaled by $2^{n_\mathrm{dim}(\ell_\mathrm{ref} - \ell)}$ in a block at level $\ell$, so the number of tracers per unit volume does not depend on the level. |
 | `injection_enabled` | `false` | Inject tracers during the run. Not supported with `parthenon/mesh/refinement = adaptive`. |
 | `injection_criterion` | required | Cells eligible for injection: `density_above`, `density_below`, `temperature_above`, `temperature_below`, or `jet` (the AGN jet region; only the `cluster` problem generator provides its geometry, otherwise no cell is eligible). |
 | `injection_threshold` | -1 | Threshold of the density (code units) or temperature (K) criteria. The comparison is strict, so a cell exactly at the threshold is not eligible. Not used by `jet`. |
@@ -502,11 +516,11 @@ The available fields are:
 | `lifetime` | Removal lifetime assigned to the tracer. This field requires `SWARM_NAME_removal_enabled=true`. |
 | `level` | Refinement level of the tracer's current mesh block. |
 | `grad_pressure_x`, `grad_pressure_y`, `grad_pressure_z` | Components of the pressure gradient, calculated with centered differences of the cell-centered pressure. The z component is zero in 2D. |
-| `div_v` | Velocity divergence, $`\nabla\!\cdot\!\boldsymbol{v}`$, calculated with centered differences. |
-| `rot_v` | Magnitude of the velocity curl, $`\lvert\nabla\!\times\!\boldsymbol{v}\rvert`$. In 2D this is the absolute value of its z component. |
-| `rot_B_x`, `rot_B_y`, `rot_B_z` | Components of $`\nabla\!\times\!\boldsymbol{B}`$, calculated with centered differences. These fields require `hydro/fluid=glmmhd`. |
-| `tens_B_x`, `tens_B_y`, `tens_B_z` | Components of the magnetic-tension term $`(\boldsymbol{B}\!\cdot\!\nabla)\boldsymbol{B}`$. These fields require `hydro/fluid=glmmhd`. |
-| `grad_B2_x`, `grad_B2_y`, `grad_B2_z` | Components of $`\nabla(B^2)`$, calculated with centered differences. These fields require `hydro/fluid=glmmhd`. |
+| `div_v` | Velocity divergence, $\nabla\!\cdot\!\boldsymbol{v}$, calculated with centered differences. |
+| `rot_v` | Magnitude of the velocity curl, $\lvert\nabla\!\times\!\boldsymbol{v}\rvert$. In 2D this is the absolute value of its z component. |
+| `rot_B_x`, `rot_B_y`, `rot_B_z` | Components of $\nabla\!\times\!\boldsymbol{B}$, calculated with centered differences. These fields require `hydro/fluid=glmmhd`. |
+| `tens_B_x`, `tens_B_y`, `tens_B_z` | Components of the magnetic-tension term $(\boldsymbol{B}\!\cdot\!\nabla)\boldsymbol{B}$. These fields require `hydro/fluid=glmmhd`. |
+| `grad_B2_x`, `grad_B2_y`, `grad_B2_z` | Components of $\nabla(B^2)$, calculated with centered differences. These fields require `hydro/fluid=glmmhd`. |
 | `scalar_fraction` | The first passive scalar's primitive value (mass fraction). This field requires `hydro/nscalars=1`. |
 
 `level` is added automatically when Monte Carlo advection is used on a multilevel

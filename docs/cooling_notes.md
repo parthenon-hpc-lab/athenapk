@@ -4,35 +4,39 @@ author: Ben Wibking
 date: February 12, 2024
 ---
 
-# Summary
+<!-- This file was made in part with generative AI. -->
+
+# Cooling function conventions
+
+## Summary
 
 Several different conventions exist for the definition of a collisional ionization equilibrium (CIE) cooling curve. They are explained in detail below, with references.
 
-# Conventions
+## Conventions
 
-## $n^2 \Lambda$ convention
+### $n^2 \Lambda$ convention
 
 This convention uses the *total number density* $n$ to define the volumetric cooling rate. The total particle number density is defined as the sum of the number of ions, neutrals, and electrons divided by the volume.
 
 The total number density $n$ is related to the dimensionless mean molecular weight $\mu$ by:
 
-$$n = \frac{\rho}{\mu m_H} \, ,$$ {#eq:number_density}
+$$n = \frac{\rho}{\mu m_H} \, ,$$
 
 where $\rho$ is the mass density of the fluid, $m_H$ is the mass of the hydrogen atom, and $\mu$ is the dimensionless mean molecular weight. This may be taken as the definition of $\mu$.
 
 In this convention, the volumetric cooling rate is given by
 
-$$S_{cool} = n^2 \Lambda(T) \, ,$$ {#eq:cooling_rate_nsqLambda}
+$$S_{cool} = n^2 \Lambda(T) \, ,$$
 
 where $S_{cool}$ is the volumetric cooling source term, $n$ is the total number density and $\Lambda(T)$ is the CIE cooling curve in this convention.
 
 This convention is used by the PLUTO code (see the [PLUTO User Guide](http://plutocode.ph.unito.it/userguide.pdf), section 9.2, equation 9.5).
 
-## $n_i n_e \Lambda$ convention
+### $n_i n_e \Lambda$ convention
 
 In this convention, the volumetric cooling rate is given by
 
-$$S_{cool} = n_i n_e \Lambda(T) \, ,$$ {#eq:cooling_rate_nineLambda}
+$$S_{cool} = n_i n_e \Lambda(T) \, ,$$
 
 where $S_{cool}$ is the volumetric cooling source term, $n_i$ is the number density of ions (*usually* including neutrals by convention, but this difference should be negligible when CIE is valid), $n_e$ is the number density of electrons, and $\Lambda(T)$ is the CIE cooling curve in this convention.
 
@@ -41,11 +45,11 @@ This convention is adopted by Sutherland and Dopita (1993) in their tabulation o
 Sutherland and Dopita additionally comment: *"The normalization factor for the cooling function $\Lambda_N$ is taken as $n_t n_e$ where $n_t$ is the total number density of ions and $n_e$ is the total number density of electrons. This definition is generally valid and independent of composition. It differs from the commonly used factor $n_H n_e$ or even $n_e^2$ commonly used in hydrogen-rich plasmas."*
 
 
-## $n_H n_e \Lambda$ convention
+### $n_H n_e \Lambda$ convention
 
 In this convention, the volumetric cooling rate is given by
 
-$$S_{cool} = n_H n_e \Lambda(T) \, ,$$ {#eq:cooling_rate_nHneLambda}
+$$S_{cool} = n_H n_e \Lambda(T) \, ,$$
 
 where $S_{cool}$ is the volumetric cooling source term, $n_H$ is the number density of hydrogen *nuclei* (not ions), $n_e$ is the number density of electrons, and $\Lambda(T)$ is the CIE cooling curve in this convention.
 
@@ -56,17 +60,17 @@ This convention is adopted by Gnat and Sternberg (2007) in their definition of $
 The following image illustrates a comparison between different cooling curves in this notation:
 ![nHne cooling](./cooling/cooling_curves_nHneLambda.png)
 
-## $n_H^2 \Lambda$ convention
+### $n_H^2 \Lambda$ convention
 
 In this convention, the volumetric cooling rate is given by
 
-$$S_{cool} = n_H^2 \Lambda(T) \, ,$$ {#eq:cooling_rate_nHsqLambda}
+$$S_{cool} = n_H^2 \Lambda(T) \, ,$$
 
 where $S_{cool}$ is the volumetric cooling source term, $n_H$ is the number density of hydrogen *nuclei* (not ions), and $\Lambda(T)$ is the CIE cooling curve in this convention.
 
 This convention is adopted by Dalgarno and McCray (1972) (their equation 24), and Schure et al. (2009) in their definition of $\Lambda_{hd}$ (their equation 2).
 
-### AthenaPK implementation
+#### AthenaPK implementation
 
 This is the convention adopted by AthenaPK, except $n_H$ is computed assuming zero metals in the mass budget:
 
@@ -103,7 +107,7 @@ Z (m_H/m_{\bar Z})} \approx \frac{X + Y/2 + Z/2}{2 X + 3 Y/4 + (1/{\bar A} + 1/2
 
 For $Y = 0.24$ and $Z = 0.02$, the mean molecular weight for complete ionization is $\mu \approx 0.60$ (if $Z = 0$, then this yields $\mu \approx 0.59$).
 
-### Available cooling tables
+#### Available cooling tables
 
 The Gnat-Sternberg cooling tables shipped with AthenaPK (in `inputs/cooling_tables/gnat-sternberg.cooling_*Z`) use uniform log10 T spacing with $\Delta \log T = 0.02$ over $\log T \in [4.00, 8.00]$ (201 points).  They were generated from the original tab13 CIE data via cubic spline interpolation.
 
@@ -115,11 +119,11 @@ python scripts/generate_uniform_cooling_table.py --tab13 inputs/cooling_tables/t
 
 The script requires `numpy` and `scipy`.  The reference `tab13.txt` data file is included in `inputs/cooling_tables/`.
 
-## $n_e^2 \Lambda$ convention
+### $n_e^2 \Lambda$ convention
 
 In this convention, the volumetric cooling rate is given by
 
-$$S_{cool} = n_e^2 \Lambda(T) \, ,$$ {#eq:cooling_rate_nHsqLambda}
+$$S_{cool} = n_e^2 \Lambda(T) \, ,$$
 
 where $S_{cool}$ is the volumetric cooling source term, $n_e$ is the number density of electrons, and $\Lambda(T)$ is the CIE cooling curve in this convention.
 

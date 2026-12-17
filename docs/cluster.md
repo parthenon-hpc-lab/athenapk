@@ -1,3 +1,5 @@
+<!-- This file was made in part with generative AI. -->
+
 # Galaxy Cluster and Cluster-like Problem Setup
 
 This problem generator initializes an isolated ideal galaxy cluster (or a
@@ -44,9 +46,9 @@ which_bcg_g = HERNQUIST #or NONE
 include_smbh_g = True
 ```
 Where `include_nfw_g` for the NFW dark-matter halo ([Navarro
-1997](doi.org/10.1086/304888)) is boolean; `which_bcg_g` for the BCG can be
+1997](https://doi.org/10.1086/304888)) is boolean; `which_bcg_g` for the BCG can be
 `NONE` for no BCG, `HERNQUIST` for  Hernquist profile ([Hernquist
-1990](doi.org/10.1086/168845)), and `include_smbh_g` for the SMBH is
+1990](https://doi.org/10.1086/168845)), and `include_smbh_g` for the SMBH is
 boolean.
 
 Parameters for the NFW profile are
@@ -206,10 +208,10 @@ around the AGN, with details depending on each prescription explained below,
 and is used as input for AGN feedback power.
 
 The triggering prescriptions currently implemented are "boosted Bondi
-accretion" ([Bondi 1952](doi.org/10.1093/mnras/112.2.195), [Meece
-2017](doi.org/10.3847/1538-4357/aa6fb1)), "Bondi-Schaye accretion" ([Bondi and
-Schaye 2009](doi.org/10.1111/j.1365-2966.2009.15043.x)),  and "cold gas"
-([Meece 2017](doi.org/10.3847/1538-4357/aa6fb1)). These modes can be chosen via
+accretion" ([Bondi 1952](https://doi.org/10.1093/mnras/112.2.195), [Meece
+2017](https://doi.org/10.3847/1538-4357/aa6fb1)), "Bondi-Schaye accretion" ([Bondi and
+Schaye 2009](https://doi.org/10.1111/j.1365-2966.2009.15043.x)),  and "cold gas"
+([Meece 2017](https://doi.org/10.3847/1538-4357/aa6fb1)). These modes can be chosen via
 ```
 <problem/cluster/agn_triggering>
 triggering_mode = COLD_GAS # or NONE, BOOSTED_BONDI, BONDI_SCHAYE
@@ -428,7 +430,7 @@ potential_type = li # alternative: "donut"
 
 #### Pinching magnetic tower
 
-Magnetic feedback is injected following  ([Li 2006](doi.org/10.1086/501499))
+Magnetic feedback is injected following  ([Li 2006](https://doi.org/10.1086/501499))
 where the injected magnetic field follows 
 
 $$

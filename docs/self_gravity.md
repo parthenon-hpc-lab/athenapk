@@ -1,3 +1,5 @@
+<!-- This file was made in part with generative AI. -->
+
 # Self-gravity
 
 AthenaPK can evolve gas under its own gravity on Cartesian meshes with uniform resolution,
@@ -168,5 +170,5 @@ tagged for derefinement if every cell exceeds `2.5 * njeans`.
   supplies pressure at the cloud surface, with its momentum reset to zero and its
   density excluded from the Poisson source outside the initial cloud radius.
 
-The [implementation and validation record](plan_histories/163_self_gravity.md)
+The [implementation and validation record](plan_histories/164_self_gravity.md)
 describes the solver, its time integration, and the convergence tests.

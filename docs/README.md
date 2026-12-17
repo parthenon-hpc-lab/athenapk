@@ -1,40 +1,12 @@
+<!-- This file was made in part with generative AI. -->
+
 # AthenaPK documentation
 
-Note that we're aware the rendering of equations in markdown on GitHub for the documentation
-is currently not great.
-Eventually, the docs will transition to Read the Docs (or similar).
+Browse the [documentation site](https://parthenon-hpc-lab.github.io/athenapk/) or use
+the following pages for the version in this checkout.
 
-## Overview
-
-The documentation currently includes
-
-- [Configuring solvers in the input file](input.md)
-  - [An extended overview of various conventions for optically thin cooling implementations](cooling_notes.md)
-  - [Notebooks to calculate cooling tables from literature](cooling)
-- [Brief notes on developing code for AthenaPK](development.md)
-- [How to add a custom/user problem generator](user_pgen.md)
-- [Self-gravity user guide](self_gravity.md)
-  - [Self-gravity implementation and validation record](plan_histories/163_self_gravity.md)
-- [Units](units.md)
-- [Standard problem generators](standard_pgen.md)
-- Detailed descriptions of more complex problem generators
-  - [Galaxy Cluster and Cluster-like Problem Setup](cluster.md)
-  - [Driven turbulence](turbulence.md)
-
-## Tutorial
-
-An AthenaPK tutorial was given as part of the **Towards exascale-ready astrophysics**
-workshop https://indico3-jsc.fz-juelich.de/event/169/ taking place 25-27 Sep 2024 online.
-
-The material is currently located at https://github.com/pgrete/athenapk_tutorial
-
-While the instructions for building the code are specific to the workshop environment
-the tutorial itself should translate directly to other environments/systems.
-
-## Parthenon documenation
-
-Many paramters/options are directly controlled through the Parthenon framework
-(both with regard to building and in the input file).
-
-While the [Parthenon documenation](https://parthenon-hpc-lab.github.io/parthenon) is
-more geared towards developers it also contains useful information for users.
+- [Start here](start/index.md) for installation, a first run, and the TERA24 tutorial.
+- [User guide](user/index.md) for input files, units, problem setups, and Parthenon settings.
+- [Numerical methods](methods/index.md) for solver options, cooling conventions, and validation.
+- [Developer guide](developer/index.md) for development, problem generators, and building the docs.
+- [Science highlights](science/index.md) for published applications of AthenaPK.
