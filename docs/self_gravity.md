@@ -54,9 +54,14 @@ Set gravity boundaries on each face in `<self_gravity>` using `ix1_bc`, `ox1_bc`
 | `zero` | Set the potential to zero at the face. |
 | `neumann` | Set the normal derivative of the potential to zero at the face. |
 
+Use `default` on periodic mesh faces and set `zero` or `neumann` explicitly on
+reflecting hydro faces. An outflow mesh face can use any of the three gravity settings.
+Custom hydro boundary callbacks are currently unsupported with self-gravity because
+they need to be verified on data containing only gravity fields.
+
 Fully periodic runs require `use_swindle = true`, which subtracts the volume-weighted mean
-density from the Poisson source. This option defaults to `true` when all six mesh faces are
-set to `periodic`, and to `false` otherwise. Mean subtraction currently requires one
+density from the Poisson source. This option defaults to `true` when all active mesh faces
+are periodic, and to `false` otherwise. Mean subtraction currently requires one
 MeshData partition per rank, which is the default when `pack_size` and `packs_per_rank`
 are unset.
 
@@ -86,7 +91,7 @@ can produce a zero source.
 |-------|-----------|---------|---------|
 | `<self_gravity>` | `solver` | `none` | Set to `multigrid` to enable self-gravity. |
 | `<self_gravity>` | `four_pi_G` | From `<units>`, or `1.0` without units | Gravitational constant $4\pi G$ in code units. An explicit value must agree with the units-derived value when both are supplied. |
-| `<self_gravity>` | `use_swindle` | `true` when all six mesh faces are periodic, `false` otherwise | Subtract the volume-weighted mean density from the Poisson source. Required on fully periodic meshes. |
+| `<self_gravity>` | `use_swindle` | `true` when all active mesh faces are periodic, `false` otherwise | Subtract the volume-weighted mean density from the Poisson source. Required on fully periodic meshes. |
 | `<self_gravity>` | `{i,o}x{1,2,3}_bc` | `default` | Per-face potential boundary condition. Choose `default`, `zero`, or `neumann`. |
 | `<self_gravity>` | `packed_bc` | `true` | Batch boundary updates when every active face uses `zero` or `neumann`. |
 | `<parthenon/mesh>` | `multigrid` | `false` | Build the GMG hierarchy. Set to `true` when self-gravity is enabled. |

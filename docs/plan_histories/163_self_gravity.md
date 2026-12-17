@@ -40,6 +40,13 @@ solve. The final potential exchange uses Parthenon's regular boundary tasks.
 [Boundary implementation](../../src/self_gravity/poisson_equation.hpp),
 [solve tasks](../../src/self_gravity/self_gravity_driver.cpp).
 
+Startup validation checks active mesh faces. Periodic faces inherit the mesh topology
+through `default`, and reflecting hydro faces require an explicit gravity condition
+because their mesh callback fills only `cons`. Custom hydro callbacks require verification
+on gravity-only containers before they can be used with self-gravity. The fully periodic
+check ignores inactive directions when selecting and validating mean subtraction.
+[Boundary validation](../../src/self_gravity/self_gravity.cpp).
+
 ## Source assembly and solver checks
 
 The source uses the current conserved density. With `use_swindle`,

@@ -82,6 +82,7 @@ auto NeuZ() {
 std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   auto pkg = std::make_shared<StateDescriptor>("self_gravity");
   const std::string block_name = "self_gravity";
+  const std::string mesh_block = "parthenon/mesh";
 
   // --- Solver selection ------------------------------------------------------
   // The package is always registered; `<self_gravity> solver` decides whether it does
@@ -105,8 +106,8 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   // --- Multigrid required ----------------------------------------------------
   // Packages are set up before the Mesh, so Parthenon has not read its own parameters
   // yet. Only Get them here (no GetOrAdd), so that the defaults stay in Parthenon.
-  const bool mg_enabled = pin->DoesParameterExist("parthenon/mesh", "multigrid") &&
-                          pin->GetBoolean("parthenon/mesh", "multigrid");
+  const bool mg_enabled = pin->DoesParameterExist(mesh_block, "multigrid") &&
+                          pin->GetBoolean(mesh_block, "multigrid");
   PARTHENON_REQUIRE(mg_enabled, "Self-gravity requires parthenon/mesh/multigrid = true. "
                                 "Set it in your input file.");
 
@@ -151,19 +152,58 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   }
   pkg->AddParam("four_pi_G", four_pi_G);
 
-  // --- Jeans swindle ---------------------------------------------------------
-  auto is_periodic = [&](const std::string &face) {
-    return pin->DoesParameterExist("parthenon/mesh", face) &&
-           pin->GetString("parthenon/mesh", face) == "periodic";
+  // Match Parthenon's active dimensions and its default mesh boundary of outflow.
+  const int ndim = pin->GetInteger(mesh_block, "nx3") > 1   ? 3
+                   : pin->GetInteger(mesh_block, "nx2") > 1 ? 2
+                                                            : 1;
+  bool fully_periodic = true;
+  auto read_bc = [&](const std::string &face, bool active) {
+    auto grav_bc = pin->GetOrAddString(block_name, face, "default");
+    PARTHENON_REQUIRE_THROWS(grav_bc == "default" || grav_bc == "zero" ||
+                                 grav_bc == "neumann",
+                             "Invalid self_gravity/" + face + ": " + grav_bc);
+    if (!active) return grav_bc;
+
+    const auto mesh_bc = pin->DoesParameterExist(mesh_block, face)
+                             ? pin->GetString(mesh_block, face)
+                             : "outflow";
+    const bool periodic = mesh_bc == "periodic";
+    fully_periodic = fully_periodic && periodic;
+
+    // The final potential exchange invokes the mesh BC on a gravity-only container
+    // even when the solver uses packed physical boundaries.
+    PARTHENON_REQUIRE_THROWS(
+        periodic || mesh_bc == "outflow" || mesh_bc == "reflecting",
+        "Self-gravity with parthenon/mesh/" + face + " = " + mesh_bc +
+            " is currently unsupported. The mesh boundary callback needs to be "
+            "checked and tested with gravity-only data.");
+    PARTHENON_REQUIRE_THROWS(!periodic || grav_bc == "default",
+                             "self_gravity/" + face + " = " + grav_bc +
+                                 " is currently unsupported with " + "parthenon/mesh/" +
+                                 face + " = periodic. Set self_gravity/" + face +
+                                 " = default to inherit the periodic mesh topology.");
+    // AthenaPK's reflecting callback fills cons only.
+    PARTHENON_REQUIRE_THROWS(
+        mesh_bc != "reflecting" || grav_bc != "default",
+        "self_gravity/" + face + " = default is currently unsupported with " +
+            "parthenon/mesh/" + face + " = reflecting. The reflecting callback " +
+            "only fills hydro fields. Set self_gravity/" + face + " to zero or neumann.");
+    return grav_bc;
   };
-  const bool fully_periodic = is_periodic("ix1_bc") && is_periodic("ox1_bc") &&
-                              is_periodic("ix2_bc") && is_periodic("ox2_bc") &&
-                              is_periodic("ix3_bc") && is_periodic("ox3_bc");
+  const auto b_ix1 = read_bc("ix1_bc", true);
+  const auto b_ox1 = read_bc("ox1_bc", true);
+  const auto b_ix2 = read_bc("ix2_bc", ndim > 1);
+  const auto b_ox2 = read_bc("ox2_bc", ndim > 1);
+  const auto b_ix3 = read_bc("ix3_bc", ndim > 2);
+  const auto b_ox3 = read_bc("ox3_bc", ndim > 2);
+
+  // --- Jeans swindle ---------------------------------------------------------
   const bool use_swindle =
       pin->GetOrAddBoolean(block_name, "use_swindle", fully_periodic);
-  PARTHENON_REQUIRE(
+  PARTHENON_REQUIRE_THROWS(
       !fully_periodic || use_swindle,
-      "Fully periodic mesh BCs require Jeans swindle (use_swindle = true).");
+      "Self-gravity on a fully periodic mesh without mean subtraction is currently "
+      "unsupported. Set self_gravity/use_swindle = true.");
   if (use_swindle && !fully_periodic) {
     PARTHENON_WARN(
         "Jeans swindle enabled on non-fully-periodic mesh. Proceed carefully.");
@@ -171,22 +211,6 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
   pkg->AddParam("use_swindle", use_swindle);
 
   // --- phi boundary condition enrollment -------------------------------------
-  auto valid_bc = [](const std::string &s) {
-    return s == "default" || s == "zero" || s == "neumann";
-  };
-  const std::string b_ix1 = pin->GetOrAddString(block_name, "ix1_bc", "default");
-  const std::string b_ox1 = pin->GetOrAddString(block_name, "ox1_bc", "default");
-  const std::string b_ix2 = pin->GetOrAddString(block_name, "ix2_bc", "default");
-  const std::string b_ox2 = pin->GetOrAddString(block_name, "ox2_bc", "default");
-  const std::string b_ix3 = pin->GetOrAddString(block_name, "ix3_bc", "default");
-  const std::string b_ox3 = pin->GetOrAddString(block_name, "ox3_bc", "default");
-  PARTHENON_REQUIRE(valid_bc(b_ix1), "Invalid self_gravity/ix1_bc: " + b_ix1);
-  PARTHENON_REQUIRE(valid_bc(b_ox1), "Invalid self_gravity/ox1_bc: " + b_ox1);
-  PARTHENON_REQUIRE(valid_bc(b_ix2), "Invalid self_gravity/ix2_bc: " + b_ix2);
-  PARTHENON_REQUIRE(valid_bc(b_ox2), "Invalid self_gravity/ox2_bc: " + b_ox2);
-  PARTHENON_REQUIRE(valid_bc(b_ix3), "Invalid self_gravity/ix3_bc: " + b_ix3);
-  PARTHENON_REQUIRE(valid_bc(b_ox3), "Invalid self_gravity/ox3_bc: " + b_ox3);
-
   using BF = parthenon::BoundaryFace;
   constexpr auto LL = BCSide::Inner;
   constexpr auto RR = BCSide::Outer;
