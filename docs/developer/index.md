@@ -17,9 +17,19 @@ python -m pip install -r docs/requirements.txt
 sphinx-build -n -W --keep-going docs docs/_build/html
 ```
 
-The pull request job uploads the HTML for review. The workflow deploys a successful
-build from `main` to [AthenaPK’s GitHub Pages site](https://parthenon-hpc-lab.github.io/athenapk/)
-once the repository’s **Settings → Pages → Source** is set to **GitHub Actions**.
+## Published documentation and pull request previews
+
+The **Publish documentation** workflow builds the main site on pushes to `main`,
+[AthenaPK’s documentation](https://parthenon-hpc-lab.github.io/athenapk/).
+To deploy manually, choose **Run workflow** on `main`.
+
+The **Documentation** check uploads `documentation-html` for every pull request.
+For PRs from an AthenaPK repository branch targeting `main`, a successful check also
+publishes a preview at `https://parthenon-hpc-lab.github.io/athenapk/pr-<number>/`.
+The check summary links to that URL. Each deployment includes the main site and the
+available previews for open PRs. Closing the PR removes its preview. Re-run the
+Documentation check to regenerate an expired preview artifact. For fork PRs, use the
+downloadable artifact from the check’s **Summary** page.
 
 ```{toctree}
 :hidden:
