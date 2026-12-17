@@ -26,6 +26,7 @@
 #include "../recon/weno3_simple.hpp"
 #include "../recon/wenoz_simple.hpp"
 #include "../refinement/refinement.hpp"
+#include "../self_gravity/self_gravity.hpp"
 #include "../units.hpp"
 #include "defs.hpp"
 #include "diffusion/diffusion.hpp"
@@ -57,6 +58,7 @@ parthenon::Packages_t ProcessPackages(std::unique_ptr<ParameterInput> &pin) {
   parthenon::Packages_t packages;
   packages.Add(Hydro::Initialize(pin.get()));
   packages.Add(Tracers::Initialize(pin.get()));
+  packages.Add(SelfGravity::Initialize(pin.get()));
   return packages;
 }
 
@@ -269,6 +271,21 @@ TaskStatus AddSplitSourcesStrang(MeshData<Real> *md, const SimTime &tm) {
   if (ProblemSourceStrangSplit != nullptr) {
     ProblemSourceStrangSplit(md, tm, tm.dt);
   }
+  return TaskStatus::complete;
+}
+
+TaskStatus ApplyDensityFloor(MeshData<Real> *md, const Real dfloor) {
+  const auto &cons = md->PackVariables(std::vector<std::string>{"cons"});
+  const auto ib = md->GetBoundsI(IndexDomain::interior);
+  const auto jb = md->GetBoundsJ(IndexDomain::interior);
+  const auto kb = md->GetBoundsK(IndexDomain::interior);
+  parthenon::par_for(
+      DEFAULT_LOOP_PATTERN, "Hydro::ApplyDensityFloor", parthenon::DevExecSpace(), 0,
+      md->NumBlocks() - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+      KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
+        auto &rho = cons(b, IDN, k, j, i);
+        rho = (rho > dfloor) ? rho : dfloor;
+      });
   return TaskStatus::complete;
 }
 
@@ -516,6 +533,7 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
 
     // By default disable floors by setting a negative value
     Real dfloor = pin->GetOrAddReal("hydro", "dfloor", -1.0);
+    pkg->AddParam("dfloor", dfloor);
     Real pfloor = pin->GetOrAddReal("hydro", "pfloor", -1.0);
     Real Tfloor = pin->GetOrAddReal("hydro", "Tfloor", -1.0);
     Real efloor = Tfloor;
@@ -825,6 +843,12 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
                       "refinement/maxdensity_refine_above");
     pkg->AddParam<Real>("refinement/maxdensity_deref_below", deref_below);
     pkg->AddParam<Real>("refinement/maxdensity_refine_above", refine_above);
+  } else if (refine_str == "jeans") {
+    pkg->CheckRefinementBlock = refinement::jeans::Jeans;
+    const auto njeans = pin->GetOrAddReal("refinement", "njeans", 0.0);
+    PARTHENON_REQUIRE(njeans > 0.,
+                      "Make sure to set refinement/njeans > 0 (typically 8-16).");
+    pkg->AddParam<Real>("refinement/njeans", njeans);
   } else if (refine_str == "user") {
     pkg->CheckRefinementBlock = Hydro::ProblemCheckRefinementBlock;
   }

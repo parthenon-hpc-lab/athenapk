@@ -1,0 +1,70 @@
+<comment>
+problem = analytic self-gravitating cosine slab at hydrostatic equilibrium
+
+<job>
+problem_id = gravity_slab
+
+<problem/gravity_slab>
+rho0      = 1.0
+amplitude = 0.1
+pressure0 = 0.1
+velocity  = 0.0
+
+<parthenon/mesh>
+multigrid = true
+refinement = none
+nx1    = 32
+x1min  = 0.0
+x1max  = 1.0
+ix1_bc = reflecting
+ox1_bc = reflecting
+nx2    = 4
+x2min  = 0.0
+x2max  = 0.125
+ix2_bc = reflecting
+ox2_bc = reflecting
+nx3    = 4
+x3min  = 0.0
+x3max  = 0.125
+ix3_bc = reflecting
+ox3_bc = reflecting
+
+<parthenon/meshblock>
+nx1 = 8
+nx2 = 4
+nx3 = 4
+
+<parthenon/time>
+integrator = vl2
+cfl        = 0.3
+tlim       = 0.2
+nlim       = -1
+
+<hydro>
+fluid          = euler
+eos            = adiabatic
+gamma          = 1.666666666666667
+riemann        = hllc
+reconstruction = plm
+
+<self_gravity>
+solver      = multigrid
+use_swindle = true
+packed_bc   = true
+ix1_bc      = zero
+ox1_bc      = zero
+ix2_bc      = neumann
+ox2_bc      = neumann
+ix3_bc      = neumann
+ox3_bc      = neumann
+
+<self_gravity/multigrid_solver_params>
+max_iterations              = 200
+absolute_residual_tolerance = 1.0e-11
+preconditioner              = Multigrid
+
+<parthenon/output0>
+file_type   = hdf5
+dt          = 1.0
+ghost_zones = true
+variables   = cons, grav_phi, grav_rhs
