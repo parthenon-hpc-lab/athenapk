@@ -6,7 +6,7 @@ AthenaPK: a performance portable version based on [Athena++](https://github.com/
 
 ## Overview
 
-It is highly recommended to only use AthenaPK with the Kokkos and Parthenon versions that are provided by the submodules (see [building](#building)) and to build everything (AthenaPK, Parthenon, and Kokkos) together from source.
+It is highly recommended to only use AthenaPK with the Kokkos and Parthenon versions that are provided by the submodules (see [building](#building-athenapk)) and to build everything (AthenaPK, Parthenon, and Kokkos) together from source.
 Neither other versions or nor using preinstalled Parthenon/Kokkos libraries have been tested.
 
 Current features include
@@ -54,6 +54,10 @@ please either
 
 ## Getting started
 
+Follow the [Sod quickstart](docs/start/sod.md) to build AthenaPK on a CPU, run a shock
+tube, and plot the density. The [restart exercise](docs/start/restart.md) shows how
+to resume that run from a checkpoint.
+
 ### Installation
 
 #### Dependencies
@@ -85,19 +89,9 @@ Obtain all (AthenaPK, Parthenon, and Kokkos) sources
     git submodule init
     git submodule update
 
-Most of the general build instructions and options for Parthenon (see [here](https://parthenon-hpc-lab.github.io/parthenon/develop/src/building.html)) also apply to AthenaPK.
-The following examples are a few standard cases.
-
-For a serial (not optimized) CPU build with HDF5 output, install the serial HDF5 library and run
-the following commands from the repository root.
-Note that this is just an example as typical use cases for AthenaPK include parallel (MPI) runs on GPUs.
-
-```bash
-cmake -S . -B build-host -DKokkos_ENABLE_SERIAL=ON \
-  -DPARTHENON_DISABLE_MPI=ON -DPARTHENON_DISABLE_HDF5=OFF \
-  -DPARTHENON_DISABLE_OPENPMD=ON -DAthenaPK_ENABLE_TESTING=OFF
-cmake --build build-host --target athenaPK
-```
+The [quickstart build instructions](docs/start/sod.md#build-athenapk) configure a
+serial CPU build in `build-host`. The [Parthenon build guide](https://parthenon-hpc-lab.github.io/parthenon/v26.10/src/building.html)
+describes additional build options.
 
 For an optimized build, select the `Kokkos_ARCH_...` setting for the target system.
 See the [Kokkos architecture keywords](https://kokkos.org/kokkos-core-wiki/get-started/configuration-guide.html#keywords-arch).
@@ -105,7 +99,7 @@ See the [Kokkos architecture keywords](https://kokkos.org/kokkos-core-wiki/get-s
 If CMake has trouble finding HDF5, set `-DHDF5_ROOT=/path/to/local/hdf5` at configure time.
 An MPI build requires a parallel HDF5 installation for HDF5 output.
 
-An Intel Skylake system (AVX512 instructions) with NVidia Volta A100 GPUs and with MPI enabled (the latter is the default option, so they don't need to be specified)
+For example, build for Intel Skylake CPUs with NVIDIA Ampere A100 GPUs and the default MPI support.
 
     cmake -S. -Bbuild-gpu -DKokkos_ARCH_SKX=ON -DKokkos_ENABLE_CUDA=ON -DKokkos_ARCH_AMPERE80=ON
     # now build with
@@ -115,7 +109,9 @@ An Intel Skylake system (AVX512 instructions) with NVidia Volta A100 GPUs and wi
 
 #### Run AthenaPK
 
-Some example input files are provided in the [inputs](inputs/) folder.
+The [problem-generator catalog](docs/standard_pgen.md) lists example input files and
+diagnostics. See the [runtime reference](docs/user/runtime.md) for input syntax and
+command-line overrides.
 
     # From the repository root, enter the build directory and run a linear wave test
     cd build-host
@@ -132,42 +128,6 @@ Some example input files are provided in the [inputs](inputs/) folder.
 
 #### Data Analysis
 
-There exit several options to read/process data written by AthenaPK, see
-[Parthenon doc](https://parthenon-hpc-lab.github.io/parthenon/develop/src/outputs.html):
-
-1. With [ParaView](https://www.paraview.org/) and
-[VisIt](https://wci.llnl.gov/simulation/computer-codes/visit/).
-For HDF5 in ParaView, select the "XDMF Reader" when prompted.
-For openPMD outputs, the native BP5 reader can be used to open the files.
-However, this may perform poorly (due to lack of automated mesh decomposition
-and load balancing).
-Thus, it is recommended to use the specific
-[openpmd-visit-reader](https://github.com/BenWibking/openpmd-visit-reader)
-plugin for VisIt, which has robustly handled larger, multiple TB datasets.
-
-2. With [yt](https://yt-project.org/)
-As of versions >=4.4 `*.phdf` files can be read as usual with `yt.load()`.
-OpenPMD/ADIOS2 output cannot be properly read by `yt` yet.
-
-3. OpenPMD outputs in general.
-Outputs written following the openPMD standard can be processed by any tool implemting
-the standard.
-For Python based analysis the most straightforward way is via the
-[openPMD-api](https://github.com/openPMD/openPMD-api)
-or even more easily via the [openPMD-viewer](https://github.com/openPMD/openPMD-viewer)
-that builds on the API (both can be installed via `pip`).
-
-4. Using [Ascent](https://github.com/Alpine-DAV/ascent) (for in situ visualization and analysis).
-This requires Ascent to be installed/available at compile time of AthenaPK.
-To enable set `PARTHENON_ENABLE_ASCENT=ON`.
-
-5. (Not recommended) Using the integrated Python script called "`phdf`" provided by Parthenon,
-i.e., the either install `parthenon_tools`
-(located in `external/parthenon/scripts/python/packages/parthenon/tools`) or add
-that directory to your Python path.
-Afterwards data can be read, e.g., as follows
-```Python
-data_file = phdf.phdf(data_filename)
-prim = data_file.Get("prim")
-```
-see also an internal regression test that uses this interface [here](tst/regression/test_suites/aniso_therm_cond_ring_conv/aniso_therm_cond_ring_conv.py).
+See [outputs, restart, and analysis](docs/user/outputs.md) for HDF5 and openPMD readers,
+history files, checkpoints, and Ascent. The [Sod quickstart plot](docs/start/sod.md#plot-the-density)
+shows how to read an AthenaPK snapshot with yt.

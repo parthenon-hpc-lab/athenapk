@@ -1,5 +1,8 @@
 # Input (parameter) files
 
+For input syntax, mesh, time, and output settings, see the
+[runtime parameter reference](user/runtime.md).
+
 ## Hydro/MHD
 
 `AthenaPK` currently supports compressible (magneto)hydrodynamic simulations.
@@ -49,7 +52,7 @@ Parameter: `reconstruction` (string)
 - `weno3` : WENO3 (third order)
 - `wenoz` : WENO-Z (third order but more accurate than WENO3)
 
-Note, `ppm` and `wenoz` need at least three ghost zones (`parthenon/mesh/num_ghost`).
+`ppm` and `wenoz` require at least three ghost zones (`parthenon/mesh/nghost`).
 
 #### Floors
 
@@ -69,7 +72,7 @@ conserved to primitive conversion if both are defined.
 
 #### Units
 
-See(here)[units.md].
+See [code units](units.md).
 
 #### Diffusive processes
 
