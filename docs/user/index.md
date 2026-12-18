@@ -1,9 +1,14 @@
 # User guide
 
-Start with the [input-file guide](../input.md) to configure the solver and physics.
-The [problem-generator catalog](../standard_pgen.md) links to examples and their setup
-guides. See also [code units](../units.md), [self-gravity](../self_gravity.md),
-[cluster simulations](../cluster.md), and [driven turbulence](../turbulence.md).
+- [Runtime parameters](runtime.md) covers input syntax, overrides, problem selection,
+  mesh, AMR, time stepping, and the settings shared with Parthenon.
+- [Outputs, restart, and analysis](outputs.md) covers snapshot, checkpoint, and history
+  settings and the available readers.
+- [Standard problem generators](../standard_pgen.md) lists the built-in setups, input
+  decks, and diagnostics.
+- [Solver and physics settings](../input.md) covers methods and options used with
+  [code units](../units.md), [self-gravity](../self_gravity.md),
+  [cluster simulations](../cluster.md), and [driven turbulence](../turbulence.md).
 
 The Parthenon version bundled with this checkout is `v26.10`. Its reference covers
 [input blocks](https://parthenon-hpc-lab.github.io/parthenon/v26.10/src/inputs.html),
@@ -13,6 +18,8 @@ The Parthenon version bundled with this checkout is `v26.10`. Its reference cove
 ```{toctree}
 :hidden:
 
+runtime
+outputs
 ../input
 ../units
 ../standard_pgen
