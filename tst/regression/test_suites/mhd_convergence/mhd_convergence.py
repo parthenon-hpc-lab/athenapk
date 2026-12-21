@@ -98,6 +98,7 @@ class TestCase(utils.test_case.TestCaseAbs):
             mb_nx1 //= 2
 
         parameters.driver_cmd_line_args = [
+            "job/problem_id=linear_wave_mhd",
             "parthenon/mesh/nx1=%d" % (2 * res),
             "parthenon/meshblock/nx1=%d" % mb_nx1,
             "parthenon/mesh/nx2=%d" % res,
@@ -134,45 +135,46 @@ class TestCase(utils.test_case.TestCaseAbs):
 
         """
 
-        try:
-            f = open(os.path.join(parameters.output_path, "linearwave-errors.dat"), "r")
-            lines = f.readlines()
-
-            f.close()
-        except IOError:
-            print("linearwave-errors.dat file not accessible")
-
-        analyze_status = True
         n_res = len(lin_res)
-        n_meth = len(method_cfgs)
+        expected_rows = n_res * len(method_cfgs)
+        error_file = os.path.join(parameters.output_path, "linearwave-errors.dat")
+        try:
+            with open(error_file) as f:
+                columns = f.readline().lstrip("#").split()
+                data = np.loadtxt(f, ndmin=2)
+        except (OSError, ValueError) as err:
+            print(f"Could not read {error_file}: {err}")
+            return False
 
-        if len(lines) != n_res * n_meth + 1:
+        # Both wave generators write this file. Only the MHD output includes B errors.
+        if not {"RMS-L1-Error", "B1c_L1", "B2c_L1", "B3c_L1"}.issubset(columns):
+            print("Expected linear_wave_mhd output with magnetic-field errors")
+            return False
+        if data.shape != (expected_rows, len(columns)):
             print(
-                "Missing lines in output file. Expected ",
-                n_res * n_method + 1,
-                ", but got ",
-                len(lines),
+                f"Expected {expected_rows} rows of {len(columns)} errors, got {data.shape}"
             )
+            return False
+
+        errors = data[:, columns.index("RMS-L1-Error")]
+        if not np.all(np.isfinite(errors)):
+            print("Nonfinite MHD linear-wave errors")
+            return False
+
+        # The centered curl used to initialize B introduces a second-order error.
+        # Bound the total error for the finest RK3/WENO-Z/HLLE run.
+        max_finest_error = 1e-9
+        analyze_status = errors[-1] <= max_finest_error
+        if not analyze_status:
             print(
-                "CAREFUL!!! All following logs may be misleading (tests have fixed indices)."
+                f"Finest RK3/WENO-Z/HLLE error {errors[-1]:.6e} exceeds {max_finest_error:.1e}"
             )
-            analyze_status = False
-
-        # Plot results
-        data = np.genfromtxt(
-            os.path.join(parameters.output_path, "linearwave-errors.dat")
-        )
-
-        # quick and dirty test
-        if data[47, 4] > 6.14e-12:
-            print("QUICK AND DIRTY TEST FAILED")
-            analyze_status = False
 
         markers = "ov^<>sp*hDXd+|x"
         for i, cfg in enumerate(method_cfgs):
             plt.plot(
                 data[i * n_res : (i + 1) * n_res, 0],
-                data[i * n_res : (i + 1) * n_res, 4],
+                errors[i * n_res : (i + 1) * n_res],
                 marker=markers[i],
                 label=(
                     (
@@ -189,19 +191,13 @@ class TestCase(utils.test_case.TestCaseAbs):
         plt.plot(
             [32, 512], [3.7e-8, 3.7e-8 / (512 / 32) ** 2], "--", label="second order"
         )
-        plt.plot(
-            [32, 512], [5.6e-8, 5.6e-8 / (512 / 32) ** 3], "--", label="third order"
-        )
-        plt.plot(
-            [32, 512], [3.6e-9, 3.6e-9 / (512 / 32) ** 3], "--", label="third order"
-        )
 
-        plt.ylim(1e-12, 5e-6)
+        plt.ylim(2e-10, 5e-6)
 
         plt.legend(bbox_to_anchor=(1, 1), loc="upper left")
         plt.xscale("log")
         plt.yscale("log")
-        plt.ylabel("L1 err")
+        plt.ylabel("RMS L1 error")
         plt.xlabel("Linear resolution")
         plt.savefig(
             os.path.join(parameters.output_path, "mhd-linearwave-errors.png"),
