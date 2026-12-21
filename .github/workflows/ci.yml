@@ -41,8 +41,8 @@ jobs:
       - name: Test
         run: |
           cd build
-          # Pick GPU with most available memory
-          export CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=memory.free,index --format=csv,nounits,noheader | sort -nr | head -1 | awk '{ print $NF }')
+          # Pick two GPUs with most available memory
+          export CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=memory.free,index --format=csv,nounits,noheader | sort -nr | head -1 | awk '{ print $NF }' | paste -sd ',' -)
           ctest -L ${{ matrix.parallel }} --timeout 3600
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
