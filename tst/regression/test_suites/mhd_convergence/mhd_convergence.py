@@ -147,7 +147,7 @@ class TestCase(utils.test_case.TestCaseAbs):
             return False
 
         # Both wave generators write this file. Only the MHD output includes B errors.
-        if not {"RMS-L1-Error", "B1c_L1", "B2c_L1", "B3c_L1"}.issubset(columns):
+        if not {"Nx1", "RMS-L1-Error", "B1c_L1", "B2c_L1", "B3c_L1"}.issubset(columns):
             print("Expected linear_wave_mhd output with magnetic-field errors")
             return False
         if data.shape != (expected_rows, len(columns)):
@@ -156,9 +156,15 @@ class TestCase(utils.test_case.TestCaseAbs):
             )
             return False
 
+        resolutions = data[:, columns.index("Nx1")]
+        expected_resolutions = np.tile(2 * np.asarray(lin_res), len(method_cfgs))
+        if not np.array_equal(resolutions, expected_resolutions):
+            print("Unexpected resolution sequence in MHD linear-wave errors")
+            return False
+
         errors = data[:, columns.index("RMS-L1-Error")]
-        if not np.all(np.isfinite(errors)):
-            print("Nonfinite MHD linear-wave errors")
+        if not np.all(np.isfinite(errors) & (errors > 0)):
+            print("Expected positive, finite MHD linear-wave errors")
             return False
 
         # The centered curl used to initialize B introduces a second-order error.
@@ -172,16 +178,33 @@ class TestCase(utils.test_case.TestCaseAbs):
 
         markers = "ov^<>sp*hDXd+|x"
         for i, cfg in enumerate(method_cfgs):
+            cases = slice(i * n_res, (i + 1) * n_res)
+            nx = resolutions[cases]
+            method_errors = errors[cases]
+            # Use the two finest meshes to estimate the asymptotic order.
+            rate = (
+                math.log(method_errors[-2]) - math.log(method_errors[-1])
+            ) / math.log(nx[-1] / nx[-2])
+            # The first-order methods are still approaching order one on these
+            # meshes. The centered curl used to initialize B limits higher-order
+            # methods to second order.
+            minimum_rate = 0.85 if cfg["integrator"] == "rk1" else 1.95
+            method = (
+                f'{cfg["integrator"].upper()} {cfg["recon"].upper()} '
+                f'{cfg.get("riemann", "hlle").upper()}'
+            )
+            if rate < minimum_rate:
+                print(
+                    f"{method}: convergence rate {rate:.6f} is below {minimum_rate:g} "
+                    f"between Nx1={nx[-2]:g} and Nx1={nx[-1]:g}"
+                )
+                analyze_status = False
+
             plt.plot(
-                data[i * n_res : (i + 1) * n_res, 0],
-                errors[i * n_res : (i + 1) * n_res],
+                nx,
+                method_errors,
                 marker=markers[i],
-                label=(
-                    (
-                        f'{cfg["integrator"].upper()} {cfg["recon"].upper()} '
-                        f'{"hlle" if "riemann" not in cfg.keys() else cfg["riemann"]}'
-                    )
-                ),
+                label=f"{method} (p={rate:#.2g})",
             )
 
         plt.plot([32, 512], [7e-7, 7e-7 / (512 / 32)], "--", label="first order")
