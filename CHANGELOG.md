@@ -34,6 +34,7 @@ Please update immediately or rebuild AthenaPK with `PARTHENON_DISABLE_SPARSE=OFF
 - [[PR 172]](https://github.com/parthenon-hpc-lab/athenapk/pull/172) Fixed data race condition in few modes IFT (no practical implication)
 
 ### Infrastructure
+- [[PR 206]](https://github.com/parthenon-hpc-lab/athenapk/pull/206) Split CI tests into short and extended
 - [[PR 203]](https://github.com/parthenon-hpc-lab/athenapk/pull/203) Reorganize, build and publish documentation with Sphinx
 - [[PR 196]](https://github.com/parthenon-hpc-lab/athenapk/pull/196) Use pinned pre-commit hooks for formatting and C++ linting
 - [[PR 192]](https://github.com/parthenon-hpc-lab/athenapk/pull/192) Bump Kokkos to 5.2.2 and `Parthenon` to v26.10

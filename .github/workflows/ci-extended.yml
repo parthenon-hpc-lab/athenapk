@@ -1,0 +1,12 @@
+name: CI extended
+
+on:
+  pull_request:
+    types: [auto_merge_enabled]
+  workflow_dispatch:
+
+jobs:
+  extended:
+    uses: ./.github/workflows/ci.yml
+    with:
+      extended: true
