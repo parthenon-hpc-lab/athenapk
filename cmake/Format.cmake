@@ -15,8 +15,6 @@
 # the public, perform publicly and display publicly, and to permit others to do so.
 #=========================================================================================
 
-# This file was made in part with generative AI
-
 # Formatting is done by scripts/format.sh, which uses the tool versions pinned in
 # .pre-commit-config.yaml if pre-commit is available and locally installed tools
 # otherwise. In the latter case, CLANG_FORMAT and BLACK (e.g., from a machine config)

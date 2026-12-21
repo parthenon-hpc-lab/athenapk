@@ -11,8 +11,6 @@
 // optionally with an initial magnetic tower field. Includes AGN feedback, AGN
 // triggering via cold gas, simple SNIA Feedback, and simple stellar feedback
 //========================================================================================
-// This file was made in part with generative AI (Claude Sonnet 5).
-//========================================================================================
 
 // C headers
 

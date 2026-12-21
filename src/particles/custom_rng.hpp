@@ -8,8 +8,6 @@
 //! \file custom_rng.hpp
 //  \brief Helper functions to generate custom deterministic RNG for the tracers particles
 //========================================================================================
-// This file was made in part with generative AI (Claude Sonnet 5).
-//========================================================================================
 
 #ifndef CUSTOM_RNG_HPP
 #define CUSTOM_RNG_HPP

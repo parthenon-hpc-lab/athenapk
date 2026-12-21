@@ -1,5 +1,3 @@
-<!-- This file was made in part with generative AI. -->
-
 # AthenaPK developer guide
 
 ## Formatting code
@@ -20,7 +18,8 @@ To format all tracked files, run `./scripts/format.sh` or build the
 `format-athenapk` CMake target. Both use the pinned hooks when available.
 `./scripts/format.sh --local` uses locally installed formatters instead, with
 `CLANG_FORMAT` and `BLACK` overrides supported. See the
-[contributor guide](../CONTRIBUTING.md#formatting-code) for details.
+[contributor guide](https://github.com/parthenon-hpc-lab/athenapk/blob/main/CONTRIBUTING.md#formatting-code)
+for details.
 
 ## Dev container
 
