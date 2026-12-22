@@ -75,7 +75,7 @@ class TestCase(utils.test_case.TestCaseAbs):
             f"hydro/fluid={fluid_}",
             "hydro/gamma=1.4",
             "hydro/cfl=0.8",
-            "hydro/integrator=rk2",
+            "parthenon/time/integrator=rk2",
             f"problem/diffusion/iprob={iprob_}",
             f"problem/diffusion/Bx=0.0",
             f"problem/diffusion/By=0.0",

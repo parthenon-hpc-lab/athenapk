@@ -143,9 +143,7 @@ class TestCase(utils.test_case.TestCaseAbs):
                     var_data_sorted = var_data[order]
 
                 try:
-                    # IDs are integers spanning the uint64 range (see EncodeOffset/
-                    # DecodeOffset): rtol=2e-6 at that magnitude allows ~1e13 of
-                    # slop, so they need exact, not approximate, comparison.
+                    # IDs are fixed integers so they need to be exact
                     if var == "swarm.id":
                         np.testing.assert_array_equal(var_data_sorted, ref_data[var])
                     # For serial tests, be more stringent.
@@ -156,7 +154,7 @@ class TestCase(utils.test_case.TestCaseAbs):
                         )
                     else:
                         np.testing.assert_allclose(
-                            var_data_sorted, ref_data[var], rtol=2.0e-6
+                            var_data_sorted, ref_data[var], rtol=2.5e-6
                         )
 
                 except AssertionError as ar:

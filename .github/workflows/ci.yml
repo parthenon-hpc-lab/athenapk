@@ -1,15 +1,22 @@
 name: CI
 
 on:
-  # when triggered manually
-  workflow_dispatch:
-  # when auto merge is enabled (hack to make sure it's run before merging)
   pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_call:
+    inputs:
+      extended:
+        description: Run the extended regression suite
+        type: boolean
+        default: false
+      parthenon_ref:
+        description: Parthenon version (set/used by upstream Parthenon for downstream compat testing)
+        type: string
+        default: ''
 
-# Cancel "duplicated" workflows triggered by pushes to internal
-# branches with associated PRs.
+# Cancel superseded runs of the same suite.
 concurrency:
-  group: ${{ github.ref }}-${{ github.head_ref }}-CI
+  group: ${{ github.ref }}-${{ github.head_ref }}-CI-${{ inputs.extended && 'extended' || 'short' }}
   cancel-in-progress: true
 
 env:
@@ -18,6 +25,7 @@ env:
   CMAKE_BUILD_PARALLEL_LEVEL: 8 # num threads for build
   MACHINE_CFG: external/parthenon/cmake/machinecfg/CI.cmake
   OMPI_MCA_mpi_common_cuda_event_max: 1000
+  TEST_SUITE: ${{ inputs.extended && 'extended' || 'short' }}
 
 jobs:
   regression:
@@ -32,7 +40,18 @@ jobs:
     steps:
       - uses: actions/checkout@v3
         with:
+          repository: ${{ github.repository == 'parthenon-hpc-lab/parthenon' && 'parthenon-hpc-lab/athenapk' || github.repository }}
+          ref: ${{ github.repository == 'parthenon-hpc-lab/parthenon' && 'main' || github.sha }}
           submodules: 'true'
+      - name: Checkout Parthenon
+        # If set, this means upstream Parthenon called the workflow for compatibility testing
+        # so that the new Parthenon version need to be fetched and checked out
+        if: inputs.parthenon_ref != ''
+        env:
+          PARTHENON_REF: ${{ inputs.parthenon_ref }}
+        run: |
+          git -C external/parthenon fetch --depth=1 -- origin "$PARTHENON_REF"
+          git -C external/parthenon checkout --detach FETCH_HEAD
       - name: Configure
         run: |
           cmake -B build -DMACHINE_VARIANT=cuda-${{ matrix.parallel }}
@@ -40,17 +59,16 @@ jobs:
         run: cmake --build build -t athenaPK
       - name: Test
         run: |
-          cd build
-          # Pick GPU with most available memory
-          export CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=memory.free,index --format=csv,nounits,noheader | sort -nr | head -1 | awk '{ print $NF }')
-          ctest -L ${{ matrix.parallel }} --timeout 3600
+          # Pick two GPUs with most available memory
+          export CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=memory.free,index --format=csv,nounits,noheader | sort -nr | head -n 2 | awk '{ print $NF }' | paste -sd ',' -)
+          ctest --test-dir build -L "^${TEST_SUITE}$" -L "^${{ matrix.parallel }}$" --no-tests=error --timeout 3600
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: regression-output-${{ matrix.parallel }}
+          name: regression-output-${{ env.TEST_SUITE }}-${{ matrix.parallel }}
           path: |
             build/CMakeFiles/CMakeOutput.log
-            build/CMakeFiles/CMakeOutput.log
+            build/Testing/Temporary/LastTest.log
             build/tst/regression/outputs/convergence
             build/tst/regression/outputs/mhd_convergence
             build/tst/regression/outputs/performance

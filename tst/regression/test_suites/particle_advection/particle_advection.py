@@ -4,20 +4,27 @@
 # Licensed under the 3-clause BSD License, see LICENSE file for details
 # ========================================================================================
 
-# Modules
-import math
-import numpy as np
-import matplotlib
-
-matplotlib.use("agg")
-import matplotlib.pylab as plt
 import sys
-import os
-import itertools
+
+import numpy as np
 import utils.test_case
 
 """ To prevent littering up imported folders with .pyc files or __pycache_ folder"""
 sys.dont_write_bytecode = True
+
+_VELOCITY = (1.5, 1.0, 0.75)
+_FINAL_TIME = 4.0
+
+
+def periodic_difference(actual, expected):
+    # Each axis of the turbulence input is one box width long. The difference
+    # between equivalent positions or displacements can therefore contain an
+    # integer number of box widths. Round the difference to count those widths,
+    # then subtract them to keep the signed residual in [-0.5, 0.5].
+    # For example, an actual displacement of -0.79 and an expected one of 0.20
+    # give a difference of -0.99. Removing the -1 box leaves an error of 0.01.
+    difference = actual - expected
+    return difference - np.rint(difference)
 
 
 class TestCase(utils.test_case.TestCaseAbs):
@@ -26,7 +33,7 @@ class TestCase(utils.test_case.TestCaseAbs):
             "parthenon/output1/dt=-1",
             "parthenon/output2/dt=-1",
             "parthenon/output3/dt=2.0",
-            "parthenon/time/tlim=4.0",
+            f"parthenon/time/tlim={_FINAL_TIME}",
             "parthenon/mesh/refinement=none",
             "parthenon/mesh/nx1=32",
             "parthenon/mesh/nx2=32",
@@ -41,9 +48,9 @@ class TestCase(utils.test_case.TestCaseAbs):
             "tracers/tracers_initial_num_tracers_per_cell=0.125",
             "tracers/tracers_injection_enabled=false",
             "tracers/tracers_removal_enabled=false",
-            # disable driving and setup homogenous flow
+            # Disable driving and set up homogeneous flow.
             "problem/turbulence/accel_rms=0.0",
-            "problem/turbulence/v0=1.5,1.0,0.75",
+            "problem/turbulence/v0=" + ",".join(str(v) for v in _VELOCITY),
         ]
 
         # run baseline (to the very end)
@@ -70,54 +77,49 @@ class TestCase(utils.test_case.TestCaseAbs):
             print("Couldn't find module to compare Parthenon hdf5 files.")
             return False
 
-        success = True
+        snapshots = {}
+        for dump in ("init.00000", "init.00001", "init.final", "cont.final"):
+            with phdf.phdf(f"{parameters.output_path}/parthenon.{dump}.rhdf") as data:
+                tracers = data.GetSwarm("tracers")
+                ids = tracers.id
+                order = np.argsort(ids)
+                positions = np.column_stack((tracers.x, tracers.y, tracers.z))
+                snapshots[dump] = (float(data.Time), ids[order], positions[order])
 
-        data_sorted = {}
-        for dump in ["init.00000", "init.final", "cont.final"]:
-            data_sorted[dump] = {}
-            # data = phdf.phdf(f"v0_111_32p3/parthenon.prim.{dump}.phdf")
-            data = phdf.phdf(f"{parameters.output_path}/parthenon.{dump}.rhdf")
-            tracers = data.GetSwarm("tracers")
-            xs = tracers.x
-            ys = tracers.y
-            zs = tracers.z
-            ids = tracers.id
+        initial_time, initial_ids, initial_positions = snapshots["init.00000"]
+        checkpoint_time = snapshots["init.00001"][0]
+        assert initial_ids.size > 0, "No tracers in the initial dump"
+        assert np.all(
+            initial_ids[1:] != initial_ids[:-1]
+        ), "Duplicate initial tracer IDs"
+        assert initial_time < checkpoint_time < _FINAL_TIME
+        for dump in ("init.00001", "init.final", "cont.final"):
+            np.testing.assert_array_equal(
+                snapshots[dump][1], initial_ids, err_msg=f"{dump}: tracer IDs changed"
+            )
 
-            idx_ids_sorted = np.argsort(ids)
+        # At the final time the expected displacement is a whole number of box
+        # widths in every direction. Stationary tracers could pass that check.
+        # Near the intermediate checkpoint at t=2, the expected z displacement
+        # is about 1.5 box widths, so stationary tracers miss by about half a box.
+        for dump in ("init.00001", "init.final"):
+            time, _, positions = snapshots[dump]
+            # Use the dump's recorded time because it can be written just after
+            # the requested output time. The expected displacement counts all
+            # crossings, while positions - initial_positions uses wrapped
+            # coordinates. Compare the two modulo the box width.
+            displacement = np.asarray(_VELOCITY) * (time - initial_time)
+            error = periodic_difference(positions - initial_positions, displacement)
+            np.testing.assert_allclose(
+                error, 0.0, rtol=0, atol=1e-14, err_msg=f"{dump}: tracer displacement"
+            )
 
-            # sort positions (by ids) and resample to [-1,1]
-            data_sorted[dump]["xs"] = 2 * (xs[idx_ids_sorted] - 0.5)
-            data_sorted[dump]["ys"] = 2 * (ys[idx_ids_sorted] - 0.5)
-            data_sorted[dump]["zs"] = 2 * (zs[idx_ids_sorted] - 0.5)
-
-        # compare init versus final position
-        for pos in ["xs", "ys", "zs"]:
-            a = data_sorted["init.00000"][pos]
-            b = data_sorted["init.final"][pos]
-
-            # calc relative distance (scaled back to [0,1])
-            relabs = 0.5 * np.abs(((a - b) + 1) % 2 - 1)
-
-            # In principle, the difference should be 0
-            if relabs.max() > 1e-14:
-                print(
-                    f"ERROR: difference between intial and final position to large for {pos}: {relabs.max()}"
-                )
-                success = False
-            if not np.allclose(relabs, relabs[0]):
-                print(
-                    f"ERROR: difference between intial and final position not uniform in {pos}"
-                )
-                success = False
-
-            # Now check restarted sim versus initial one
-            a = data_sorted["cont.final"][pos]
-            # calc relative distance (scaled back to [0,1])
-            relabs = 0.5 * np.abs(((a - b) + 1) % 2 - 1)
-            if relabs.max() > 0:
-                print(
-                    f"ERROR: difference in final positions for restarted sim for {pos} of {relabs.max()}"
-                )
-                success = False
-
-        return success
+        final_time, _, final_positions = snapshots["init.final"]
+        restart_time, _, restart_positions = snapshots["cont.final"]
+        assert final_time == restart_time == _FINAL_TIME
+        np.testing.assert_array_equal(
+            periodic_difference(restart_positions, final_positions),
+            0.0,
+            err_msg="Final tracer positions changed after restarting",
+        )
+        return True

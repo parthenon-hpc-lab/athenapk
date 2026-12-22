@@ -99,6 +99,11 @@ In order for code to be merged into `main` it must
 The reviewers are expected to look out for the items above before approving a merge
 request.
 
+The short regression suite runs when a pull request opens, reopens, or receives a
+push. Enabling auto-merge starts **CI extended** for the pre-merge run. You can also
+dispatch **CI extended** from the Actions tab.
+
+
 #### Merging code from a fork
 
 PRs can opened as usual from forks.
