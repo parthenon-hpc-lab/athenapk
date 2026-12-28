@@ -78,7 +78,7 @@ struct Riemann<Fluid::glmmhd, RiemannSolver::llf> {
       wli[IB2] = prim(iBy, k, j - 1, i);
       wli[IB3] = prim(iBz, k, j - 1, i);
       wli[IPS] = prim(IPS, k, j - 1, i);
-    } else if (ivx == 3) {
+    } else { // ivx == 3
       wli[IDN] = prim(IDN, k - 1, j, i);
       wli[IV1] = prim(ivx, k - 1, j, i);
       wli[IV2] = prim(ivy, k - 1, j, i);
@@ -159,7 +159,7 @@ struct Riemann<Fluid::glmmhd, RiemannSolver::llf> {
     cons.flux(ivx, IPS, k, j, i) = SQR(c_h) * bxi;
 
     // Passive scalar fluxes
-    for (auto n = Hydro::GetNVars<Fluid::glmmhd>(); n < cons.GetDim(4); ++n) {
+    for (int n = Hydro::GetNVars<Fluid::glmmhd>(); n < cons.GetDim(4); ++n) {
       if (cons.flux(ivx, IDN, k, j, i) >= 0.0) {
         if (ivx == 1) {
           cons.flux(ivx, n, k, j, i) =

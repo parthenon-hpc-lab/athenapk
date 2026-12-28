@@ -24,7 +24,7 @@ class HydroDriver : public MultiStageDriver {
   //     MultiStageBlockTaskDriver::Step (multistage.cpp)
   //       DriverUtils::ConstructAndExecuteBlockTasks (driver.hpp)
   //         AdvectionDriver::MakeTaskList (advection.cpp)
-  auto MakeTaskCollection(BlockList_t &blocks, int stage) -> TaskCollection;
+  auto MakeTaskCollection(BlockList_t &blocks, int stage) -> TaskCollection override;
 };
 
 } // namespace Hydro

@@ -24,7 +24,7 @@
 using namespace parthenon::package::prelude;
 
 KOKKOS_INLINE_FUNCTION
-Real MomentumDiffusivity::Get(const Real pres, const Real rho) const {
+Real MomentumDiffusivity::Get(const Real /*pres*/, const Real /*rho*/) const {
   if (viscosity_coeff_type_ == ViscosityCoeff::fixed) {
     return coeff_;
   } else {
@@ -51,7 +51,6 @@ Real EstimateViscosityTimestep(MeshData<Real> *md) {
     fac = 1.0 / 6.0;
   }
 
-  const auto gm1 = hydro_pkg->Param<Real>("AdiabaticIndex");
   const auto &mom_diff = hydro_pkg->Param<MomentumDiffusivity>("mom_diff");
 
   if (mom_diff.GetType() == Viscosity::isotropic &&
@@ -292,4 +291,4 @@ void MomentumDiffFluxIsoFixed(MeshData<Real> *md) {
 //! TODO(pgrete) Calculate momentum diffusion, general case, i.e., anisotropic and/or with
 //! varying coefficient
 
-void MomentumDiffFluxGeneral(MeshData<Real> *md) { PARTHENON_THROW("Needs impl."); }
+void MomentumDiffFluxGeneral(MeshData<Real> * /*md*/) { PARTHENON_THROW("Needs impl."); }

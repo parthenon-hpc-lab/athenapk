@@ -79,8 +79,8 @@ void StellarFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
 }
 template <typename EOS>
 void StellarFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
-                                      const parthenon::Real beta_dt,
-                                      const parthenon::SimTime &tm,
+                                      const parthenon::Real /*beta_dt*/,
+                                      const parthenon::SimTime & /*tm*/,
                                       const EOS &eos_) const {
   using parthenon::IndexDomain;
   using parthenon::IndexRange;

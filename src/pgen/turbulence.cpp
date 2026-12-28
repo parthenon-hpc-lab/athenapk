@@ -200,14 +200,14 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
     auto accel_hat = pfew_modes_ft->GetVarHat();
     auto accel_hat_host = Kokkos::create_mirror_view(accel_hat);
     for (int i = 0; i < 3; i++) {
-      for (int m = 0; m < num_modes; m++) {
+      for (int n = 0; n < num_modes; n++) {
         auto real =
             pin->GetReal("problem/turbulence", "accel_hat_" + std::to_string(i) + "_" +
-                                                   std::to_string(m) + "_r");
+                                                   std::to_string(n) + "_r");
         auto imag =
             pin->GetReal("problem/turbulence", "accel_hat_" + std::to_string(i) + "_" +
-                                                   std::to_string(m) + "_i");
-        accel_hat_host(i, m) = Complex(real, imag);
+                                                   std::to_string(n) + "_i");
+        accel_hat_host(i, n) = Complex(real, imag);
       }
     }
     Kokkos::deep_copy(accel_hat, accel_hat_host);
@@ -448,7 +448,8 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
       // the origin of the initial loop
       const auto x0 = pin->GetOrAddReal("problem/turbulence", "x0", 0.5);
       const auto y0 = pin->GetOrAddReal("problem/turbulence", "y0", 0.5);
-      const auto z0 = pin->GetOrAddReal("problem/turbulence", "z0", 0.5);
+      // The loop is aligned with x3 so z0 is not used, but keep the documented parameter.
+      [[maybe_unused]] const auto z0 = pin->GetOrAddReal("problem/turbulence", "z0", 0.5);
       const auto rad = pin->GetOrAddReal("problem/turbulence", "loop_rad", 0.25);
 
       pmb->par_for(
@@ -731,7 +732,6 @@ void Rescale(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt) {
       "Rescale temperature to target rms Ms", 0, cons_pack.GetDim(5) - 1, kb.s, kb.e,
       jb.s, jb.e, ib.s, ib.e,
       KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
-        const auto &coords = cons_pack.GetCoords(b);
         auto &cons = cons_pack(b);
 
         const auto kin_en_density = 0.5 *
@@ -811,8 +811,6 @@ void InjectBlob(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt)
     auto cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
 
     const bool is_mhd = pkg->Param<Fluid>("fluid") == Fluid::glmmhd;
-
-    const auto gamma = pkg->Param<Real>("AdiabaticIndex");
 
     pmb->par_for(
         "turbulence: inject blob", 0, cons_pack.GetDim(5) - 1, kb.s, kb.e, jb.s, jb.e,
@@ -903,7 +901,6 @@ void UserWorkBeforeOutput(MeshBlock *pmb, ParameterInput *pin,
     auto &temperature = data->Get("temperature").data;
 
     // for computing temperature from primitives
-    auto units = hydro_pkg->Param<Units>("units");
     auto mbar_over_kb = hydro_pkg->Param<Real>("mbar_over_kb");
 
     IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::entire);
@@ -955,9 +952,6 @@ TaskStatus ProblemFillTracers(MeshData<Real> *md, const parthenon::SimTime &tm,
 
   const auto current_cycle = tm.ncycle;
 
-  auto hydro_pkg = md->GetParentPointer()->packages.Get("Hydro");
-  const auto mhd = hydro_pkg->Param<Fluid>("fluid") == Fluid::glmmhd;
-
   auto tracers_pkg = md->GetParentPointer()->packages.Get("tracers");
 
   // check if density tracing is used
@@ -993,8 +987,6 @@ TaskStatus ProblemFillTracers(MeshData<Real> *md, const parthenon::SimTime &tm,
   parthenon::ParArray2D<Real> corr("tracer correlations", 2, n_lookback + 1);
   int64_t num_particles_total = 0;
 
-  // Get hydro/mhd fluid vars over all blocks
-  const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
   // Only update first swarm for now. If updated, the init above also needs an update
   const auto swarm_names = tracers_pkg->Param<std::vector<std::string>>("swarm_names");
   const auto swarm_name = swarm_names.at(0);

@@ -65,7 +65,7 @@ void Eigensystem(const Real d, const Real v1, const Real v2, const Real v3, cons
 //  functions in this file.  Called in Mesh constructor.
 //========================================================================================
 
-void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
   // read global parameters
   wave_flag = pin->GetInteger("problem/linear_wave", "wave_flag");
   amp = pin->GetReal("problem/linear_wave", "amp");
@@ -96,7 +96,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
   Real x3size = x3max - x3min;
 
   // User should never input -999.9 in angles
-  if (ang_3 == -999.9) ang_3 = std::atan(x1size / x2size);
+  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = std::atan(x1size / x2size);
   sin_a3 = std::sin(ang_3);
   cos_a3 = std::cos(ang_3);
 
@@ -107,7 +107,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
     ang_3 = 0.5 * M_PI;
   }
 
-  if (ang_2 == -999.9)
+  if (ang_2 == static_cast<Real>(-999.9))
     ang_2 = std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size);
   sin_a2 = std::sin(ang_2);
   cos_a2 = std::cos(ang_2);
@@ -367,7 +367,7 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm) 
 //  \brief Linear wave problem generator for 1D/2D/3D problems.
 //========================================================================================
 
-void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);

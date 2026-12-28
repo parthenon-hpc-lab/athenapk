@@ -94,7 +94,7 @@ Real RelDivBHst(MeshData<Real> *md) {
   return sum;
 }
 
-void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg) {
+void ProblemInitPackageData(ParameterInput * /*pin*/, parthenon::StateDescriptor *pkg) {
   auto hst_vars = pkg->Param<parthenon::HstVar_list>(parthenon::hist_param_key);
   hst_vars.emplace_back(parthenon::HistoryOutputVar(parthenon::UserHistoryOperation::sum,
                                                     RelDivBHst, "UserRelDivB"));

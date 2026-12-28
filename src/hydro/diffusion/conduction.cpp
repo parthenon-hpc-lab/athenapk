@@ -60,7 +60,6 @@ Real EstimateConductionTimestep(MeshData<Real> *md) {
     fac = 1.0 / 6.0;
   }
 
-  const auto gm1 = hydro_pkg->Param<Real>("AdiabaticIndex");
   const auto &thermal_diff = hydro_pkg->Param<ThermalDiffusivity>("thermal_diff");
   const auto &flux_sat_prefac = hydro_pkg->Param<Real>("conduction_sat_prefac");
 

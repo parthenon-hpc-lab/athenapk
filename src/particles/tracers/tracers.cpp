@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -703,8 +704,17 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
                 : ParticlesUtils::CalculateRefinementScale(pmb->loc.level(), root_level,
                                                            reference_level, pmesh->ndim);
 
-        const auto num_tracers_per_block = static_cast<int>(
-            pmesh->GetNumberOfMeshBlockCells() * num_tracers_per_cell * scale);
+        // MANUAL REVIEW: Parthenon swarms use 32-bit particle counts and indices per
+        // block. For large MeshBlocks and many tracers per cell (e.g., 512^3 with 16 per
+        // cell) the conversion to int would overflow, so fail explicitly instead. Note
+        // that GetNumberOfMeshBlockCells() itself is limited to <2^31 cells.
+        const Real num_tracers_requested =
+            pmesh->GetNumberOfMeshBlockCells() * num_tracers_per_cell * scale;
+        PARTHENON_REQUIRE_THROWS(num_tracers_requested <
+                                     static_cast<Real>(std::numeric_limits<int>::max()),
+                                 "Too many initial tracers per MeshBlock. Use smaller "
+                                 "blocks or fewer tracers.");
+        const auto num_tracers_per_block = static_cast<int>(num_tracers_requested);
 
         // Loading the swarm data
         auto &swarm = pmb->meshblock_data.Get()->GetSwarmData()->Get(swarm_name);
@@ -741,7 +751,7 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
         if (track_injection_time) t_inj = swarm->Get<Real>("injection_time").Get();
 
         // Assigning default value
-        Real lifetime;
+        Real lifetime = -1.0; // default: never removed (only used if removal_enabled)
         auto ltime = t_inj.Get();
         if (removal_enabled) {
           ltime = swarm->Get<Real>("lifetime").Get();
@@ -1313,7 +1323,7 @@ FillTracers: sample primitive quantities at tracer positions for vinterp and Ito
 (continuous positions) and at host-cell centers for Monte Carlo. Derivative
 diagnostics use host-cell stencils for all methods.
 =============================================================================== */
-TaskStatus FillTracers(MeshData<Real> *md, parthenon::SimTime &tm) {
+TaskStatus FillTracers(MeshData<Real> *md, parthenon::SimTime & /*tm*/) {
 
   auto hydro_pkg = md->GetParentPointer()->packages.Get("Hydro");
   const auto mhd = hydro_pkg->Param<Fluid>("fluid") == Fluid::glmmhd;

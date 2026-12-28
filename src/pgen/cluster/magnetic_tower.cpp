@@ -66,8 +66,6 @@ void MagneticTower::AddSrcTerm(parthenon::Real field_to_add, parthenon::Real mas
       MagneticTowerObj(field_to_add, alpha_, l_scale_, offset_, thickness_,
                        density_to_add, l_mass_scale_, jet_coords, potential_);
 
-  const auto &eos = hydro_pkg->Param<AdiabaticGLMMHDEOS>("eos");
-
   // Construct magnetic vector potential then compute magnetic fields
   IndexRange a_ib = ib;
   a_ib.s -= 1;
@@ -178,7 +176,6 @@ void MagneticTower::ReducePowerContribs(parthenon::Real &linear_contrib,
           {1, 1, 1, ib.e + 1 - ib.s}),
       KOKKOS_LAMBDA(const int &b, const int &k, const int &j, const int &i,
                     Real &llinear_contrib_red, Real &lquadratic_contrib_red) {
-        auto &cons = cons_pack(b);
         auto &prim = prim_pack(b);
         const auto &coords = cons_pack.GetCoords(b);
 

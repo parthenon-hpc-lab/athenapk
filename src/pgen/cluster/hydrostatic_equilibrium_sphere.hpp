@@ -143,7 +143,7 @@ class HydrostaticEquilibriumSphere {
 
   PRhoProfile<GravitationalField, EntropyProfile>
   generate_P_rho_profile(const parthenon::Real r_start, const parthenon::Real r_end,
-                         const unsigned int n_R) const;
+                         const int n_r) const;
 
   template <typename GF, typename EP>
   friend class PRhoProfile;

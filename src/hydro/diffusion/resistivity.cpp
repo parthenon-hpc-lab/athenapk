@@ -20,7 +20,7 @@
 using namespace parthenon::package::prelude;
 
 KOKKOS_INLINE_FUNCTION
-Real OhmicDiffusivity::Get(const Real pres, const Real rho) const {
+Real OhmicDiffusivity::Get(const Real /*pres*/, const Real /*rho*/) const {
   if (resistivity_coeff_type_ == ResistivityCoeff::fixed) {
     return coeff_;
   } else if (resistivity_coeff_type_ == ResistivityCoeff::spitzer) {
@@ -237,4 +237,4 @@ void OhmicDiffFluxIsoFixed(MeshData<Real> *md) {
 //! TODO(pgrete) Calculate Ohmic diffusion, general case, e.g., with varying (Spitzer)
 //! coefficient
 
-void OhmicDiffFluxGeneral(MeshData<Real> *md) { PARTHENON_THROW("Needs impl."); }
+void OhmicDiffFluxGeneral(MeshData<Real> * /*md*/) { PARTHENON_THROW("Needs impl."); }

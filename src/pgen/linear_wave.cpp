@@ -69,7 +69,7 @@ Real MaxV2(MeshBlock *pmb, int iout);
 //  functions in this file.  Called in Mesh constructor.
 //========================================================================================
 
-void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
   // read global parameters
   wave_flag = pin->GetInteger("problem/linear_wave", "wave_flag");
   amp = pin->GetReal("problem/linear_wave", "amp");
@@ -103,7 +103,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
   Real x3size = x3max - x3min;
 
   // User should never input -999.9 in angles
-  if (ang_3 == -999.9) ang_3 = std::atan(x1size / x2size);
+  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = std::atan(x1size / x2size);
   sin_a3 = std::sin(ang_3);
   cos_a3 = std::cos(ang_3);
 
@@ -114,7 +114,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
     ang_3 = 0.5 * M_PI;
   }
 
-  if (ang_2 == -999.9)
+  if (ang_2 == static_cast<Real>(-999.9))
     ang_2 = std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size);
   sin_a2 = std::sin(ang_2);
   cos_a2 = std::cos(ang_2);
@@ -339,7 +339,7 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm) 
 //  \brief Linear wave problem generator for 1D/2D/3D problems.
 //========================================================================================
 
-void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
@@ -418,9 +418,10 @@ Real A3(const Real x1, const Real x2, const Real x3) {
 //! \fn void Eigensystem()
 //  \brief computes eigenvectors of linear waves
 
-void Eigensystem(const Real d, const Real v1, const Real v2, const Real v3, const Real h,
-                 const Real b1, const Real b2, const Real b3, const Real x, const Real y,
-                 Real eigenvalues[(NWAVE)], Real right_eigenmatrix[(NWAVE)][(NWAVE)],
+void Eigensystem(const Real /*d*/, const Real v1, const Real v2, const Real v3,
+                 const Real h, const Real /*b1*/, const Real /*b2*/, const Real /*b3*/,
+                 const Real /*x*/, const Real /*y*/, Real eigenvalues[(NWAVE)],
+                 Real right_eigenmatrix[(NWAVE)][(NWAVE)],
                  Real left_eigenmatrix[(NWAVE)][(NWAVE)]) {
   //--- Adiabatic Hydrodynamics ---
   Real vsq = v1 * v1 + v2 * v2 + v3 * v3;
@@ -499,7 +500,7 @@ void Eigensystem(const Real d, const Real v1, const Real v2, const Real v3, cons
   left_eigenmatrix[4][4] = left_eigenmatrix[0][4];
 }
 
-Real MaxV2(MeshBlock *pmb, int iout) {
+Real MaxV2(MeshBlock *pmb, int /*iout*/) {
   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);

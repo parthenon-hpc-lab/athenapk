@@ -19,6 +19,8 @@
 // publicly, and to permit others to do so.
 //========================================================================================
 
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -146,7 +148,8 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
           particles_pkg->Param<Real>(swarm_name + "_injection_threshold");
 
       // Cap to [0, 1]: at most one particle injected per eligible cell per timestep
-      p_injection = std::max(0.0, std::min(1.0, injection_rate * tm.dt * scale));
+      p_injection =
+          std::max<Real>(0.0, std::min<Real>(1.0, injection_rate * tm.dt * scale));
       injection_mode = InjectionMode::FixedRate;
     } else {
       // Future packages (e.g. star formation) should add a corresponding branch here.
@@ -158,6 +161,14 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
     IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
     IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
 
+    // MANUAL REVIEW: The number of injected particles, the flattened cell index used
+    // below, and the swarm indices (set by Parthenon) are 32-bit, which limits a
+    // MeshBlock to <2^31 cells (~1290^3). Fail explicitly rather than overflow. Going
+    // beyond would also require changes to the Parthenon swarm interface.
+    PARTHENON_REQUIRE_THROWS(static_cast<std::int64_t>(kb.e - kb.s + 1) *
+                                     (jb.e - jb.s + 1) * (ib.e - ib.s + 1) <=
+                                 std::numeric_limits<int>::max(),
+                             "MeshBlock too large for injecting particles.");
     int num_injected_particles_in_block = 0;
 
     pmb->par_reduce(
@@ -209,7 +220,7 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
     parthenon::ParArrayND<int> level;
     if (trace_level) level = swarm->Get<int>("level").Get();
 
-    Real lifetime;
+    Real lifetime = -1.0; // default: never removed (only used if removal_enabled)
     auto ltime = t_inj.Get();
     if (removal_enabled) {
       lifetime = particles_pkg->Param<Real>(swarm_name + "_lifetime");
@@ -336,9 +347,9 @@ TaskStatus RemoveParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
     // If removal is activated, load fields and params
     auto &t_inj = swarm->Get<Real>("injection_time").Get();
 
-    // Assigning default value
-    ParticlesCriterion removal_exception_criterion;
-    Real removal_exception_threshold;
+    // Assigning default value (criterion and threshold only used if removal_exception)
+    ParticlesCriterion removal_exception_criterion = ParticlesCriterion::DensityAbove;
+    Real removal_exception_threshold = std::numeric_limits<Real>::max();
     bool removal_exception = false;
     auto ltime = t_inj.Get();
 

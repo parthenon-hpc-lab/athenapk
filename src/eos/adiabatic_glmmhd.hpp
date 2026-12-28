@@ -27,7 +27,7 @@ using parthenon::MeshBlockData;
 using parthenon::MeshBlockVarPack;
 using parthenon::Real;
 
-class AdiabaticGLMMHDEOS : public EquationOfState {
+class AdiabaticGLMMHDEOS final : public EquationOfState {
  public:
   AdiabaticGLMMHDEOS(Real pressure_floor, Real density_floor, Real internal_e_floor,
                      Real velocity_ceiling, Real internal_e_ceiling, Real gamma)
@@ -70,12 +70,12 @@ class AdiabaticGLMMHDEOS : public EquationOfState {
                                          const int &i) const {
     auto gam = GetGamma();
     auto gm1 = gam - 1.0;
-    auto density_floor_ = GetDensityFloor();
-    auto pressure_floor_ = GetPressureFloor();
-    auto e_floor_ = GetInternalEFloor();
+    auto density_floor = GetDensityFloor();
+    auto pressure_floor = GetPressureFloor();
+    auto e_floor = GetInternalEFloor();
 
-    auto velocity_ceiling_ = GetVelocityCeiling();
-    auto e_ceiling_ = GetInternalECeiling();
+    auto velocity_ceiling = GetVelocityCeiling();
+    auto e_ceiling = GetInternalECeiling();
 
     Real &u_d = cons(IDN, k, j, i);
     Real &u_m1 = cons(IM1, k, j, i);
@@ -99,11 +99,11 @@ class AdiabaticGLMMHDEOS : public EquationOfState {
 
     // Let's apply floors explicitly, i.e., by default floor will be disabled (<=0)
     // and the code will fail if a negative density is encountered.
-    PARTHENON_REQUIRE(u_d > 0.0 || density_floor_ > 0.0,
+    PARTHENON_REQUIRE(u_d > 0.0 || density_floor > 0.0,
                       "Got negative density. Consider enabling first-order flux "
                       "correction or setting a reasonble density floor.");
     // apply density floor, without changing momentum or energy
-    u_d = (u_d > density_floor_) ? u_d : density_floor_;
+    u_d = (u_d > density_floor) ? u_d : density_floor;
     w_d = u_d;
 
     Real di = 1.0 / u_d;
@@ -122,47 +122,47 @@ class AdiabaticGLMMHDEOS : public EquationOfState {
 
     // apply velocity ceiling. By default ceiling is std::numeric_limits<Real>::infinity()
     const Real w_v2 = SQR(w_vx) + SQR(w_vy) + SQR(w_vz);
-    if (w_v2 > SQR(velocity_ceiling_)) {
+    if (w_v2 > SQR(velocity_ceiling)) {
       const Real w_v = sqrt(w_v2);
-      w_vx *= velocity_ceiling_ / w_v;
-      w_vy *= velocity_ceiling_ / w_v;
-      w_vz *= velocity_ceiling_ / w_v;
+      w_vx *= velocity_ceiling / w_v;
+      w_vy *= velocity_ceiling / w_v;
+      w_vz *= velocity_ceiling / w_v;
 
-      u_m1 *= velocity_ceiling_ / w_v;
-      u_m2 *= velocity_ceiling_ / w_v;
-      u_m3 *= velocity_ceiling_ / w_v;
+      u_m1 *= velocity_ceiling / w_v;
+      u_m2 *= velocity_ceiling / w_v;
+      u_m3 *= velocity_ceiling / w_v;
 
-      Real e_k_new = 0.5 * u_d * SQR(velocity_ceiling_);
+      Real e_k_new = 0.5 * u_d * SQR(velocity_ceiling);
       u_e -= e_k - e_k_new;
       e_k = e_k_new;
     }
 
     // Let's apply floors explicitly, i.e., by default floor will be disabled (<=0)
     // and the code will fail if a negative pressure is encountered.
-    PARTHENON_REQUIRE(w_p > 0.0 || pressure_floor_ > 0.0 || e_floor_ > 0.0,
+    PARTHENON_REQUIRE(w_p > 0.0 || pressure_floor > 0.0 || e_floor > 0.0,
                       "Got negative pressure. Consider enabling first-order flux "
                       "correction or setting a reasonble pressure or temperature floor.");
 
     // Pressure floor (if present) takes precedence over temperature floor
-    if ((pressure_floor_ > 0.0) && (w_p < pressure_floor_)) {
+    if ((pressure_floor > 0.0) && (w_p < pressure_floor)) {
       // apply pressure floor, correct total energy
-      u_e = (pressure_floor_ / gm1) + e_k + e_B;
-      w_p = pressure_floor_;
+      u_e = (pressure_floor / gm1) + e_k + e_B;
+      w_p = pressure_floor;
     }
 
     // temperature (internal energy) based pressure floor
-    const Real eff_pressure_floor = gm1 * u_d * e_floor_;
+    const Real eff_pressure_floor = gm1 * u_d * e_floor;
     if (w_p < eff_pressure_floor) {
       // apply temperature floor, correct total energy
-      u_e = (u_d * e_floor_) + e_k + e_B;
+      u_e = (u_d * e_floor) + e_k + e_B;
       w_p = eff_pressure_floor;
     }
 
     // temperature (internal energy) based pressure ceiling
-    const Real eff_pressure_ceiling = gm1 * u_d * e_ceiling_;
+    const Real eff_pressure_ceiling = gm1 * u_d * e_ceiling;
     if (w_p > eff_pressure_ceiling) {
       // apply temperature ceiling, correct total energy
-      u_e = (u_d * e_ceiling_) + e_k + e_B;
+      u_e = (u_d * e_ceiling) + e_k + e_B;
       w_p = eff_pressure_ceiling;
     }
 

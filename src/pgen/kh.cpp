@@ -41,7 +41,7 @@ using namespace parthenon::driver::prelude;
 //! \fn void Mesh::ProblemGenerator(Mesh *pm, ParameterInput *pin, MeshData<Real> *md)
 //  \brief Problem Generator for the Kelvin-Helmholtz test
 
-void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
+void ProblemGenerator(Mesh * /*pmesh*/, ParameterInput *pin, MeshData<Real> *md) {
   auto vflow = pin->GetReal("problem/kh", "vflow");
   auto iprob = pin->GetInteger("problem/kh", "iprob");
   // Get pointer to first block (always exists) for common data like loop bounds

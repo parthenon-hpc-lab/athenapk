@@ -69,7 +69,8 @@ KOKKOS_INLINE_FUNCTION Real lim4(const Real A, const Real B, const Real C, const
 
 struct ThermalDiffusivity {
  private:
-  Real mbar_, me_, kb_;
+  // me_ is currently not used
+  [[maybe_unused]] Real mbar_, me_, kb_;
   Conduction conduction_;
   ConductionCoeff conduction_coeff_type_;
   // "free" coefficient/prefactor. Value depends on conduction is set in the constructor.
@@ -79,8 +80,8 @@ struct ThermalDiffusivity {
   KOKKOS_INLINE_FUNCTION
   ThermalDiffusivity(Conduction conduction, ConductionCoeff conduction_coeff_type,
                      Real coeff, Real mbar, Real me, Real kb)
-      : conduction_(conduction), conduction_coeff_type_(conduction_coeff_type),
-        coeff_(coeff), mbar_(mbar), me_(me), kb_(kb) {}
+      : mbar_(mbar), me_(me), kb_(kb), conduction_(conduction),
+        conduction_coeff_type_(conduction_coeff_type), coeff_(coeff) {}
 
   KOKKOS_INLINE_FUNCTION
   Real Get(const Real pres, const Real rho) const;
@@ -101,7 +102,8 @@ void ThermalFluxGeneral(MeshData<Real> *md);
 
 struct MomentumDiffusivity {
  private:
-  Real mbar_, me_, kb_;
+  // Currently not used, but required for non-fixed (e.g., Spitzer-like) coefficients
+  [[maybe_unused]] Real mbar_, me_, kb_;
   Viscosity viscosity_;
   ViscosityCoeff viscosity_coeff_type_;
   // "free" coefficient/prefactor. Value depends on viscosity set in the constructor.
@@ -111,8 +113,8 @@ struct MomentumDiffusivity {
   KOKKOS_INLINE_FUNCTION
   MomentumDiffusivity(Viscosity viscosity, ViscosityCoeff viscosity_coeff_type,
                       Real coeff, Real mbar, Real me, Real kb)
-      : viscosity_(viscosity), viscosity_coeff_type_(viscosity_coeff_type), coeff_(coeff),
-        mbar_(mbar), me_(me), kb_(kb) {}
+      : mbar_(mbar), me_(me), kb_(kb), viscosity_(viscosity),
+        viscosity_coeff_type_(viscosity_coeff_type), coeff_(coeff) {}
 
   KOKKOS_INLINE_FUNCTION
   Real Get(const Real pres, const Real rho) const;
@@ -133,7 +135,8 @@ void MomentumDiffFluxGeneral(MeshData<Real> *md);
 
 struct OhmicDiffusivity {
  private:
-  Real mbar_, me_, kb_;
+  // Currently not used, but required for non-fixed (e.g., Spitzer) coefficients
+  [[maybe_unused]] Real mbar_, me_, kb_;
   Resistivity resistivity_;
   ResistivityCoeff resistivity_coeff_type_;
   // "free" coefficient/prefactor. Value depends on resistivity set in the constructor.
@@ -143,8 +146,8 @@ struct OhmicDiffusivity {
   KOKKOS_INLINE_FUNCTION
   OhmicDiffusivity(Resistivity resistivity, ResistivityCoeff resistivity_coeff_type,
                    Real coeff, Real mbar, Real me, Real kb)
-      : resistivity_(resistivity), resistivity_coeff_type_(resistivity_coeff_type),
-        coeff_(coeff), mbar_(mbar), me_(me), kb_(kb) {}
+      : mbar_(mbar), me_(me), kb_(kb), resistivity_(resistivity),
+        resistivity_coeff_type_(resistivity_coeff_type), coeff_(coeff) {}
 
   KOKKOS_INLINE_FUNCTION
   Real Get(const Real pres, const Real rho) const;

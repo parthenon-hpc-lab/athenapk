@@ -68,16 +68,16 @@ class ClusterGravity {
                                           const parthenon::Real c_nfw) {
     return gravitational_constant * m_nfw_200 / (log(1 + c_nfw) - c_nfw / (1 + c_nfw));
   }
-  static parthenon::Real calc_rho_const_nfw(const parthenon::Real gravitational_constant,
-                                            const parthenon::Real m_nfw_200,
-                                            const parthenon::Real c_nfw) {
+  static parthenon::Real
+  calc_rho_const_nfw(const parthenon::Real /*gravitational_constant*/,
+                     const parthenon::Real m_nfw_200, const parthenon::Real c_nfw) {
     return m_nfw_200 / (4 * M_PI * (log(1 + c_nfw) - c_nfw / (1 + c_nfw)));
   }
   static parthenon::Real calc_g_const_bcg(const parthenon::Real gravitational_constant,
                                           BCG which_bcg_g, const parthenon::Real m_bcg_s,
                                           const parthenon::Real r_bcg_s,
-                                          const parthenon::Real alpha_bcg_s,
-                                          const parthenon::Real beta_bcg_s) {
+                                          const parthenon::Real /*alpha_bcg_s*/,
+                                          const parthenon::Real /*beta_bcg_s*/) {
     switch (which_bcg_g) {
     case BCG::NONE:
       return 0;
@@ -86,12 +86,11 @@ class ClusterGravity {
     }
     return NAN;
   }
-  static parthenon::Real calc_rho_const_bcg(const parthenon::Real gravitational_constant,
-                                            BCG which_bcg_g,
-                                            const parthenon::Real m_bcg_s,
-                                            const parthenon::Real r_bcg_s,
-                                            const parthenon::Real alpha_bcg_s,
-                                            const parthenon::Real beta_bcg_s) {
+  static parthenon::Real
+  calc_rho_const_bcg(const parthenon::Real /*gravitational_constant*/, BCG which_bcg_g,
+                     const parthenon::Real m_bcg_s, const parthenon::Real r_bcg_s,
+                     const parthenon::Real /*alpha_bcg_s*/,
+                     const parthenon::Real /*beta_bcg_s*/) {
     switch (which_bcg_g) {
     case BCG::NONE:
       return 0;

@@ -212,10 +212,6 @@ class TabularCooling {
   // Cooling CFL
   parthenon::Real cooling_time_cfl_;
 
-  // Minimum timestep that the cooling may limit the simulation timestep
-  // Use nonpositive values to disable
-  parthenon::Real min_cooling_timestep_;
-
   // Tolerances
   parthenon::Real d_log_temp_tol_, d_e_tol_;
 

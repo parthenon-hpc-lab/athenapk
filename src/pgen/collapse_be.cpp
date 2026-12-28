@@ -117,7 +117,7 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *hyd
 //!        Bonnor-Ebert constants above assume. Reads the value the self-gravity package
 //!        already resolved, so the default of four_pi_G lives in one place only. Runs on
 //!        fresh starts and restarts, once all packages exist.
-void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+void InitUserMeshData(Mesh *mesh, ParameterInput * /*pin*/) {
   const auto &sg_pkg = mesh->packages.Get("self_gravity");
   if (!sg_pkg->Param<bool>("enabled")) return;
   PARTHENON_REQUIRE_THROWS(std::abs(sg_pkg->Param<Real>("four_pi_G") - 1.0) < 1.0e-12,
@@ -128,7 +128,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
 //----------------------------------------------------------------------------------------
 //! \fn void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin)
 //! \brief Initialize the Bonnor-Ebert sphere and the ambient medium on this block.
-void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
   auto hydro_pkg = pmb->packages.Get("Hydro");
   const Real f = hydro_pkg->Param<Real>("collapse_be/f");
   const Real amp = hydro_pkg->Param<Real>("collapse_be/amp");
@@ -211,8 +211,8 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
 //! rho >> rhocrit. This is an EOS enforcement, not a differential cooling rate, so it
 //! does not depend on the time step. It also zeroes the momentum of cells outside the
 //! sphere, holding the ambient medium at rest (face fluxes across r = rc are unaffected).
-void ApplyBarotropicCooling(MeshData<Real> *md, const parthenon::SimTime &tm,
-                            const Real beta_dt) {
+void ApplyBarotropicCooling(MeshData<Real> *md, const parthenon::SimTime & /*tm*/,
+                            const Real /*beta_dt*/) {
   auto hydro_pkg = md->GetParentPointer()->packages.Get("Hydro");
   const Real rhocrit = hydro_pkg->Param<Real>("collapse_be/rhocrit");
   const Real rc = hydro_pkg->Param<Real>("collapse_be/rc");

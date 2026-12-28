@@ -34,15 +34,15 @@ using namespace parthenon;
 AGNFeedback::AGNFeedback(parthenon::ParameterInput *pin,
                          parthenon::StateDescriptor *hydro_pkg)
     : fixed_power_(pin->GetOrAddReal("problem/cluster/agn_feedback", "fixed_power", 0.0)),
-      vceil_(pin->GetOrAddReal("problem/cluster/agn_feedback", "vceil",
-                               std::numeric_limits<Real>::infinity())),
-      efficiency_(pin->GetOrAddReal("problem/cluster/agn_feedback", "efficiency", 1e-3)),
       thermal_fraction_(
           pin->GetOrAddReal("problem/cluster/agn_feedback", "thermal_fraction", 0.0)),
       kinetic_fraction_(
           pin->GetOrAddReal("problem/cluster/agn_feedback", "kinetic_fraction", 0.0)),
       magnetic_fraction_(
           pin->GetOrAddReal("problem/cluster/agn_feedback", "magnetic_fraction", 0.0)),
+      efficiency_(pin->GetOrAddReal("problem/cluster/agn_feedback", "efficiency", 1e-3)),
+      vceil_(pin->GetOrAddReal("problem/cluster/agn_feedback", "vceil",
+                               std::numeric_limits<Real>::infinity())),
       thermal_radius_(
           pin->GetOrAddReal("problem/cluster/agn_feedback", "thermal_radius", 0.01)),
       kinetic_jet_radius_(
@@ -167,11 +167,11 @@ AGNFeedback::AGNFeedback(parthenon::ParameterInput *pin,
     // unimplemented
     hst_vars.emplace_back(parthenon::HistoryOutputVar(
         parthenon::UserHistoryOperation::max,
-        [this](MeshData<Real> *md) {
+        [](MeshData<Real> *md) {
           auto pmb = md->GetBlockData(0)->GetBlockPointer();
-          auto hydro_pkg = pmb->packages.Get("Hydro");
-          const auto &agn_feedback = hydro_pkg->Param<AGNFeedback>("agn_feedback");
-          return agn_feedback.GetFeedbackPower(hydro_pkg.get());
+          auto pkg = pmb->packages.Get("Hydro");
+          const auto &agn_feedback = pkg->Param<AGNFeedback>("agn_feedback");
+          return agn_feedback.GetFeedbackPower(pkg.get());
         },
         "agn_feedback_power"));
   }
@@ -233,7 +233,6 @@ void AGNFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
   using parthenon::Real;
 
   auto hydro_pkg = md->GetBlockData(0)->GetBlockPointer()->packages.Get("Hydro");
-  auto units = hydro_pkg->Param<Units>("units");
 
   const Real power = GetFeedbackPower(hydro_pkg.get());
   const Real mass_rate = GetFeedbackMassRate(hydro_pkg.get());

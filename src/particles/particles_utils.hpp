@@ -98,8 +98,10 @@ inline Real EncodeOffset(const std::uint64_t offset) {
                     "Encoding a particle ID offset into a single-precision Real would "
                     "overrun the element; tracers currently require a double-precision "
                     "(non-PARTHENON_SINGLE_PRECISION) build.");
-  Real encoded;
-  std::memcpy(&encoded, &offset, sizeof(offset));
+  Real encoded = 0.0;
+  if constexpr (sizeof(Real) >= sizeof(std::uint64_t)) {
+    std::memcpy(&encoded, &offset, sizeof(offset));
+  }
   return encoded;
 }
 
@@ -108,8 +110,10 @@ inline std::uint64_t DecodeOffset(const Real &encoded) {
                     "Decoding a particle ID offset from a single-precision Real would "
                     "over-read the element; tracers currently require a double-precision "
                     "(non-PARTHENON_SINGLE_PRECISION) build.");
-  std::uint64_t offset;
-  std::memcpy(&offset, &encoded, sizeof(offset));
+  std::uint64_t offset = 0;
+  if constexpr (sizeof(Real) >= sizeof(std::uint64_t)) {
+    std::memcpy(&offset, &encoded, sizeof(offset));
+  }
   return offset;
 }
 

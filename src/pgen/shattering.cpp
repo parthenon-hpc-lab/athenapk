@@ -90,7 +90,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
   Real t_cool;
   Kokkos::parallel_reduce(
       "Get final/floor cooling time", 1,
-      KOKKOS_LAMBDA(const int unused, Real &lsum) {
+      KOKKOS_LAMBDA(const int /*unused*/, Real &lsum) {
         const Real de_dt = cooling_table_obj.DeDt(e_floor, rho_f);
         lsum += Kokkos::fabs(e_floor / de_dt);
       },
@@ -101,7 +101,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
 
   Kokkos::parallel_reduce(
       "Get cloud cooling time", 1,
-      KOKKOS_LAMBDA(const int unused, Real &lsum) {
+      KOKKOS_LAMBDA(const int /*unused*/, Real &lsum) {
         const Real de_dt = cooling_table_obj.DeDt(e_cl, rho_cl);
         lsum += Kokkos::fabs(e_cl / de_dt);
       },
@@ -184,7 +184,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
 //! \brief Set initial clouds
 //========================================================================================
 
-void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
   // nxN != ncellsN, in general. Allocate to extend through ghost zones, regardless # dim
   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
@@ -221,9 +221,9 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
         const auto z = coords.Xc<3>(k);
         bool is_cloud = false;
         for (int p = 0; p < 4; p++) {
-          const auto dist =
+          const auto r =
               std::sqrt(SQR(pos[p][0] - x) + SQR(pos[p][1] - y) + SQR(pos[p][2] - z));
-          if (dist < r_cl) {
+          if (r < r_cl) {
             is_cloud = true;
             break;
           }

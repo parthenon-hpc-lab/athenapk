@@ -35,7 +35,6 @@ parthenon::Real LocalReduceColdGas(parthenon::MeshData<parthenon::Real> *md) {
   IndexRange ib = md->GetBlockData(0)->GetBoundsI(IndexDomain::interior);
   IndexRange jb = md->GetBlockData(0)->GetBoundsJ(IndexDomain::interior);
   IndexRange kb = md->GetBlockData(0)->GetBoundsK(IndexDomain::interior);
-  const auto nhydro = hydro_pkg->Param<int>("nhydro");
 
   const Real gm1 = (hydro_pkg->Param<Real>("AdiabaticIndex") - 1.0);
 

@@ -289,7 +289,7 @@ void TabularCooling::SrcTerm(MeshData<Real> *md, const Real dt) const {
 
 template <typename RKStepper>
 void TabularCooling::SubcyclingFixedIntSrcTerm(MeshData<Real> *md, const Real dt_,
-                                               const RKStepper rk_stepper) const {
+                                               const RKStepper /*rk_stepper*/) const {
 
   const auto dt = dt_; // HACK capturing parameters still broken with Cuda 11.6 ...
   auto hydro_pkg = md->GetBlockData(0)->GetBlockPointer()->packages.Get("Hydro");
@@ -347,7 +347,7 @@ void TabularCooling::SubcyclingFixedIntSrcTerm(MeshData<Real> *md, const Real dt
         bool dedt_valid = true;
 
         // Wrap DeDt into a functor for the RKStepper
-        auto DeDt_wrapper = [&](const Real t, const Real e, bool &valid) {
+        auto DeDt_wrapper = [&](const Real /*t*/, const Real e, bool &valid) {
           return cooling_table_obj.DeDt(e, rho, valid);
         };
 
@@ -382,7 +382,12 @@ void TabularCooling::SubcyclingFixedIntSrcTerm(MeshData<Real> *md, const Real dt
           // Next higher order estimate
           Real internal_e_next_h;
           // Error in estimate of higher order
-          Real d_e_err;
+          // MANUAL REVIEW: d_e_err was read uninitialized below ("Accept this subcycle")
+          // if the first attempt is already invalid at sub_dt == min_sub_dt. In that
+          // case, the cell is cooled to the floor and sub_t is advanced to the end of the
+          // timestep, so that the next sub_dt should not matter. 0.0 takes the existing
+          // "skip to the end of subcycling" branch.
+          Real d_e_err = 0.0;
           // Number of attempts on this subcycle
           unsigned int sub_attempt = 0;
           // Whether to reattempt this subcycle

@@ -73,7 +73,6 @@ AGNTriggering::AGNTriggering(parthenon::ParameterInput *pin,
 
   const auto units = hydro_pkg->Param<Units>("units");
   const parthenon::Real He_mass_fraction = pin->GetReal("hydro", "He_mass_fraction");
-  const parthenon::Real H_mass_fraction = 1.0 - He_mass_fraction;
   const parthenon::Real mu =
       1 / (He_mass_fraction * 3. / 4. + (1 - He_mass_fraction) * 2);
 
@@ -443,7 +442,7 @@ AGNTriggeringReduceTriggering(parthenon::MeshData<parthenon::Real> *md,
 }
 
 parthenon::TaskStatus
-AGNTriggeringMPIReduceTriggering(parthenon::StateDescriptor *hydro_pkg) {
+AGNTriggeringMPIReduceTriggering([[maybe_unused]] parthenon::StateDescriptor *hydro_pkg) {
 #ifdef MPI_PARALLEL
   const auto &agn_triggering = hydro_pkg->Param<AGNTriggering>("agn_triggering");
   switch (agn_triggering.triggering_mode_) {

@@ -65,7 +65,7 @@ struct Riemann<Fluid::euler, RiemannSolver::llf> {
       wli[IV2] = prim(ivy, k, j - 1, i);
       wli[IV3] = prim(ivz, k, j - 1, i);
       wli[IPR] = prim(IPR, k, j - 1, i);
-    } else if (ivx == 3) {
+    } else { // ivx == 3
       wli[IDN] = prim(IDN, k - 1, j, i);
       wli[IV1] = prim(ivx, k - 1, j, i);
       wli[IV2] = prim(ivy, k - 1, j, i);
@@ -122,7 +122,7 @@ struct Riemann<Fluid::euler, RiemannSolver::llf> {
     cons.flux(ivx, IEN, k, j, i) = 0.5 * (fsum.e - du.e);
 
     // Passive scalar fluxes
-    for (auto n = Hydro::GetNVars<Fluid::euler>(); n < cons.GetDim(4); ++n) {
+    for (int n = Hydro::GetNVars<Fluid::euler>(); n < cons.GetDim(4); ++n) {
       if (cons.flux(ivx, IDN, k, j, i) >= 0.0) {
         if (ivx == 1) {
           cons.flux(ivx, n, k, j, i) =

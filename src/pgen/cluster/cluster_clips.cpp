@@ -39,8 +39,8 @@ void ApplyClusterClips(MeshData<Real> *md, const parthenon::SimTime &tm,
 }
 
 template <class EOS>
-void ApplyClusterClips(MeshData<Real> *md, const parthenon::SimTime &tm,
-                       const Real beta_dt, const EOS eos) {
+void ApplyClusterClips(MeshData<Real> *md, const parthenon::SimTime & /*tm*/,
+                       const Real /*beta_dt*/, const EOS eos) {
 
   auto hydro_pkg = md->GetBlockData(0)->GetBlockPointer()->packages.Get("Hydro");
 

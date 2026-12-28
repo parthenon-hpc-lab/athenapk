@@ -102,7 +102,7 @@ Real CalculateGlobalMinDx(MeshData<Real> *md) {
 // the task list is constructed (versus when the task list is being executed).
 // TODO(next person touching this function): If more/separate feature are required
 // please separate concerns.
-void PreStepMeshUserWorkInLoop(Mesh *pmesh, ParameterInput *pin, SimTime &tm) {
+void PreStepMeshUserWorkInLoop(Mesh *pmesh, ParameterInput * /*pin*/, SimTime & /*tm*/) {
   auto hydro_pkg = pmesh->packages.Get("Hydro");
 
   // Calculate hyperbolic divergence cleaning speed
@@ -520,8 +520,8 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
         pkg->AllParams().hasKey("units")) {
       auto units = pkg->Param<Units>("units");
       const auto He_mass_fraction = pin->GetReal("hydro", "He_mass_fraction");
-      const auto mu = 1 / (He_mass_fraction * 3. / 4. + (1 - He_mass_fraction) * 2);
-      const auto mu_e = 1 / (He_mass_fraction * 2. / 4. + (1 - He_mass_fraction));
+      const Real mu = 1 / (He_mass_fraction * 3. / 4. + (1 - He_mass_fraction) * 2);
+      const Real mu_e = 1 / (He_mass_fraction * 2. / 4. + (1 - He_mass_fraction));
       pkg->AddParam<>("mu", mu);
       pkg->AddParam<>("mu_e", mu_e);
       pkg->AddParam<>("He_mass_fraction", He_mass_fraction);
@@ -1312,7 +1312,7 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
 
   const int ndim = pmb->pmy_mesh->ndim;
 
-  constexpr auto NVAR = GetNVars<fluid>();
+  constexpr int NVAR = GetNVars<fluid>();
 
   auto riemann = Riemann<fluid, RiemannSolver::llf>();
 
@@ -1343,7 +1343,7 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
           // be called again anyway, and, at that point the already fixed
           // u0_cons.fluxes will automaticlly be used here.
           Real new_cons[NVAR];
-          for (auto v = 0; v < NVAR; v++) {
+          for (int v = 0; v < NVAR; v++) {
             new_cons[v] =
                 gam0 * u0_cons(v, k, j, i) + gam1 * u1_cons_pack(b, v, k, j, i) +
                 beta_dt *

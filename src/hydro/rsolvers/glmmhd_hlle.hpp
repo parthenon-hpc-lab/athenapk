@@ -39,9 +39,6 @@ struct Riemann<Fluid::glmmhd, RiemannSolver::hlle> {
     const auto gamma = eos.GetGamma();
     const auto gm1 = gamma - 1.0;
 
-    // TODO(pgrete) move to a more central center and add logic
-    constexpr int NGLMMHD = 9;
-
     parthenon::par_for_inner(member, il, iu, [&](const int i) {
       Real wli[NGLMMHD], wri[NGLMMHD], flxi[NGLMMHD], wroe[NGLMMHD], fl[NGLMMHD],
           fr[NGLMMHD];

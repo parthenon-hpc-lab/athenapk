@@ -8,6 +8,7 @@
 //  \brief Helper functions for an inverse (explicit complex to real) FT
 
 // C++ headers
+#include <cstdint>
 #include <random>
 #include <string>
 
@@ -31,7 +32,7 @@ FewModesFT::FewModesFT(parthenon::ParameterInput *pin, parthenon::StateDescripto
                        std::string prefix, int num_modes, ParArray2D<Real> k_vec,
                        Real k_peak, Real sol_weight, Real t_corr, uint32_t rseed,
                        bool fill_ghosts)
-    : prefix_(prefix), num_modes_(num_modes), k_vec_(k_vec), k_peak_(k_peak),
+    : num_modes_(num_modes), prefix_(prefix), k_vec_(k_vec), k_peak_(k_peak),
       t_corr_(t_corr), fill_ghosts_(fill_ghosts) {
 
   if ((num_modes > 100) && (parthenon::Globals::my_rank == 0)) {
@@ -196,10 +197,13 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
   auto &phases_j = base->Get(prefix_ + "_phases_j").data;
   auto &phases_k = base->Get(prefix_ + "_phases_k").data;
 
+  // MANUAL REVIEW: The logical grid size at the block's level (gnx*) grows with 2^level
+  // and may exceed the range of int for deep hierarchies, so use 64-bit integers for the
+  // modulo below (the global offsets g*s already are). No change for sizes < 2^31.
   const auto ng = fill_ghosts_ ? parthenon::Globals::nghost : 0;
   pmb->par_for(
       "FMFT: calc phases_i", 0, nx1 - 1 + 2 * ng, KOKKOS_LAMBDA(int i) {
-        Real gi = static_cast<Real>((i + gis - ng) % static_cast<int>(gnx1));
+        Real gi = static_cast<Real>((i + gis - ng) % static_cast<std::int64_t>(gnx1));
         Real w_kx;
         Complex phase;
 
@@ -213,7 +217,7 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
 
   pmb->par_for(
       "FMFT: calc phases_j", 0, nx2 - 1 + 2 * ng, KOKKOS_LAMBDA(int j) {
-        Real gj = static_cast<Real>((j + gjs - ng) % static_cast<int>(gnx2));
+        Real gj = static_cast<Real>((j + gjs - ng) % static_cast<std::int64_t>(gnx2));
         Real w_ky;
         Complex phase;
 
@@ -227,7 +231,7 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
 
   pmb->par_for(
       "FMFT: calc phases_k", 0, nx3 - 1 + 2 * ng, KOKKOS_LAMBDA(int k) {
-        Real gk = static_cast<Real>((k + gks - ng) % static_cast<int>(gnx3));
+        Real gk = static_cast<Real>((k + gks - ng) % static_cast<std::int64_t>(gnx3));
         Real w_kz;
         Complex phase;
 
@@ -250,9 +254,9 @@ void FewModesFT::Generate(MeshData<Real> *md, const Real dt,
 
   // get a set of random numbers from the CPU so that they are deterministic
   // when run on GPUs
-  Real v1, v2, v_sqr;
   for (int n = 0; n < 3; n++)
     for (int m = 0; m < num_modes; m++) {
+      Real v1, v2, v_sqr;
       do {
         v1 = dist_(rng_);
         v2 = dist_(rng_);

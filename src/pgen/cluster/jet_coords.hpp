@@ -30,6 +30,11 @@ class JetCoords {
   const parthenon::Real cos_phi_jet_axis_, sin_phi_jet_axis_;
 
  public:
+  // MANUAL REVIEW: This constructor was host-only but is also called on device through
+  // the default argument of ParticlesUtils::EvaluateCriterion (used in RemoveParticles
+  // with a removal exception), which is undefined behavior on GPUs. Host results
+  // unchanged.
+  KOKKOS_INLINE_FUNCTION
   explicit JetCoords(const parthenon::Real theta_jet_axis,
                      const parthenon::Real phi_jet_axis)
       : cos_theta_jet_axis_(cos(theta_jet_axis)),

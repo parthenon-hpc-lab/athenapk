@@ -63,7 +63,8 @@ void SNIAFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
 template <typename EOS>
 void SNIAFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
                                    const parthenon::Real beta_dt,
-                                   const parthenon::SimTime &tm, const EOS &eos) const {
+                                   const parthenon::SimTime & /*tm*/,
+                                   const EOS &eos) const {
   using parthenon::IndexDomain;
   using parthenon::IndexRange;
   using parthenon::Real;

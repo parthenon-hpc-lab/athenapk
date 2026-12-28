@@ -200,7 +200,7 @@ void AddSTSTasks(TaskCollection *ptask_coll, Mesh *pmesh, BlockList_t &blocks,
   // Store initial u0 in u1 as "base" will continuously be updated but initial state Y0 is
   // required for each stage.
   TaskRegion &region_copy_out = ptask_coll->AddRegion(blocks.size());
-  for (int i = 0; i < blocks.size(); i++) {
+  for (std::size_t i = 0; i < blocks.size(); i++) {
     auto &tl = region_copy_out[i];
     auto &Y0 = blocks[i]->meshblock_data.Get("u1");
     auto &base = blocks[i]->meshblock_data.Get();
@@ -214,10 +214,8 @@ void AddSTSTasks(TaskCollection *ptask_coll, Mesh *pmesh, BlockList_t &blocks,
         Y0.get(), base.get());
   }
 
-  TaskRegion &region_init = ptask_coll->AddRegion(blocks.size());
-  for (int i = 0; i < blocks.size(); i++) {
+  for (std::size_t i = 0; i < blocks.size(); i++) {
     auto &pmb = blocks[i];
-    auto &tl = region_init[i];
     auto &base = pmb->meshblock_data.Get();
 
     // Add extra registers. No-op for existing variables so it's safe to call every
@@ -413,7 +411,7 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
     }
   }
 
-  for (int i = 0; i < blocks.size(); i++) {
+  for (std::size_t i = 0; i < blocks.size(); i++) {
     auto &pmb = blocks[i];
     // Using "base" as u0, which already exists (and returned by using plain Get())
     auto &u0 = pmb->meshblock_data.Get();
@@ -429,9 +427,6 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
   // calculate magnetic tower scaling
   if ((stage == 1) && hydro_pkg->AllParams().hasKey("magnetic_tower_power_scaling") &&
       hydro_pkg->Param<bool>("magnetic_tower_power_scaling")) {
-    const auto &magnetic_tower =
-        hydro_pkg->Param<cluster::MagneticTower>("magnetic_tower");
-
     // need to make sure that there's only one region in order to MPI_reduce to work
     TaskRegion &single_task_region = tc.AddRegion(1);
     auto &tl = single_task_region[0];
@@ -452,16 +447,15 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
 #ifdef MPI_PARALLEL
     auto reduce_magnetic_tower_power_contrib = tl.AddTask(
         prev_task,
-        [](StateDescriptor *hydro_pkg) {
+        [](StateDescriptor *pkg) {
           Real magnetic_tower_contribs[] = {
-              hydro_pkg->Param<Real>("magnetic_tower_linear_contrib"),
-              hydro_pkg->Param<Real>("magnetic_tower_quadratic_contrib")};
+              pkg->Param<Real>("magnetic_tower_linear_contrib"),
+              pkg->Param<Real>("magnetic_tower_quadratic_contrib")};
           PARTHENON_MPI_CHECK(MPI_Allreduce(MPI_IN_PLACE, magnetic_tower_contribs, 2,
                                             MPI_PARTHENON_REAL, MPI_SUM, MPI_COMM_WORLD));
-          hydro_pkg->UpdateParam("magnetic_tower_linear_contrib",
-                                 magnetic_tower_contribs[0]);
-          hydro_pkg->UpdateParam("magnetic_tower_quadratic_contrib",
-                                 magnetic_tower_contribs[1]);
+          pkg->UpdateParam("magnetic_tower_linear_contrib", magnetic_tower_contribs[0]);
+          pkg->UpdateParam("magnetic_tower_quadratic_contrib",
+                           magnetic_tower_contribs[1]);
           return TaskStatus::complete;
         },
         hydro_pkg.get());
@@ -510,7 +504,7 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
 
   // Now start the main time integration by resetting the registers
   TaskRegion &async_region_init_int = tc.AddRegion(num_task_lists_executed_independently);
-  for (int i = 0; i < blocks.size(); i++) {
+  for (std::size_t i = 0; i < blocks.size(); i++) {
     auto &pmb = blocks[i];
     auto &tl = async_region_init_int[i];
     auto &u0 = pmb->meshblock_data.Get();
@@ -519,10 +513,10 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
       auto &u1 = pmb->meshblock_data.Get("u1");
       auto init_u1 = tl.AddTask(
           none,
-          [](MeshBlockData<Real> *u0, MeshBlockData<Real> *u1, bool copy_prim) {
-            u1->Get("cons").data.DeepCopy(u0->Get("cons").data);
+          [](MeshBlockData<Real> *src, MeshBlockData<Real> *dst, bool copy_prim) {
+            dst->Get("cons").data.DeepCopy(src->Get("cons").data);
             if (copy_prim) {
-              u1->Get("prim").data.DeepCopy(u0->Get("prim").data);
+              dst->Get("prim").data.DeepCopy(src->Get("prim").data);
             }
             return TaskStatus::complete;
           },
@@ -667,10 +661,10 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
     auto &tl = reset_reduction_vars_region[0];
     tl.AddTask(
         none,
-        [](StateDescriptor *hydro_pkg) {
-          hydro_pkg->UpdateParam("mindx", std::numeric_limits<Real>::max());
-          hydro_pkg->UpdateParam("dt_hyp", std::numeric_limits<Real>::max());
-          hydro_pkg->UpdateParam("dt_diff", std::numeric_limits<Real>::max());
+        [](StateDescriptor *pkg) {
+          pkg->UpdateParam("mindx", std::numeric_limits<Real>::max());
+          pkg->UpdateParam("dt_hyp", std::numeric_limits<Real>::max());
+          pkg->UpdateParam("dt_diff", std::numeric_limits<Real>::max());
           return TaskStatus::complete;
         },
         hydro_pkg.get());
@@ -700,7 +694,7 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
     }
 
     TaskRegion &async_region_tr = tc.AddRegion(blocks.size());
-    for (int n = 0; n < blocks.size(); n++) {
+    for (std::size_t n = 0; n < blocks.size(); n++) {
       auto &tl = async_region_tr[n];
       auto &pmb = blocks[n];
       auto &sd = pmb->meshblock_data.Get()->GetSwarmData();
@@ -737,7 +731,7 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
 
   if (stage == integrator->nstages && pmesh->adaptive) {
     TaskRegion &async_region_4 = tc.AddRegion(num_task_lists_executed_independently);
-    for (int i = 0; i < blocks.size(); i++) {
+    for (std::size_t i = 0; i < blocks.size(); i++) {
       auto &tl = async_region_4[i];
       auto &u0 = blocks[i]->meshblock_data.Get("base");
       auto tag_refine =

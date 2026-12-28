@@ -37,7 +37,19 @@
 #include <coordinates/coordinates.hpp>
 #include <parthenon/driver.hpp>
 #include <parthenon/package.hpp>
+// MANUAL REVIEW: At -O3, GCC (13.3) reports "iteration 1 invokes undefined behavior" for
+// the linear prolongation loop in Parthenon's internal_prolongation.hpp once inlined here
+// (which is not covered by treating Parthenon headers as system headers). Results of the
+// `jeans` problem agree to roundoff between Release and Debug builds, i.e., this is
+// likely a false positive, but it should be checked upstream.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Waggressive-loop-optimizations"
+#endif
 #include <solvers/bicgstab_solver.hpp>
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 #include <solvers/internal_prolongation.hpp>
 #include <solvers/mg_solver.hpp>
 #include <solvers/solver_utils.hpp>
@@ -480,8 +492,8 @@ TaskStatus ApplyGravityEnergy(MeshData<Real> *md, const Real beta_dt,
       KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
         auto &cons = cons_pack(b);
         const auto &coords = cons_pack.GetCoords(b);
-        const auto phi = [&](const int k, const int j, const int i) {
-          return WorkPotential(phi_pack, time_centered, b, k, j, i);
+        const auto phi = [&](const int kk, const int jj, const int ii) {
+          return WorkPotential(phi_pack, time_centered, b, kk, jj, ii);
         };
         const Real pc = phi(k, j, i);
         // Per direction: (F_{i-1/2} g_{i-1/2} + F_{i+1/2} g_{i+1/2}) / 2.

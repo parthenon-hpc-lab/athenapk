@@ -107,7 +107,7 @@ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real) 
       });
 }
 
-void ProblemInitPackageData(ParameterInput *pin, StateDescriptor *pkg) {
+void ProblemInitPackageData(ParameterInput * /*pin*/, StateDescriptor * /*pkg*/) {
   std::cout << "Hello world" << std::endl;
 }
 

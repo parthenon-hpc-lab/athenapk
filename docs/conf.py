@@ -7,6 +7,7 @@ extensions = ["myst_parser", "sphinx.ext.githubpages", "sphinx.ext.mathjax"]
 exclude_patterns = [
     "README.md",
     "_build",
+    "plan_histories/compiler_warnings.md",
     "plan_histories/documentation_reorganization.md",
 ]
 myst_enable_extensions = ["amsmath", "dollarmath"]

@@ -63,7 +63,7 @@ class PoissonEquation {
 
   // No configurable state; pin/label are part of the interface the Parthenon solvers
   // construct this with. (The AMR flux-correction gating lives in Ax below.)
-  PoissonEquation(parthenon::ParameterInput *pin, const std::string &label) {}
+  PoissonEquation(parthenon::ParameterInput * /*pin*/, const std::string & /*label*/) {}
 
   // y = A.x
   parthenon::TaskID Ax(parthenon::TaskList &tl, parthenon::TaskID depends_on,
@@ -140,7 +140,7 @@ class PoissonEquation {
   // Poisson equation (phi < 0 in potential wells). Acceleration = -grad(phi) in
   // the momentum and energy sources is then correct (pulls toward overdensities).
   static parthenon::TaskStatus
-  CalculateFluxes(std::shared_ptr<parthenon::MeshData<Real>> &md_mat,
+  CalculateFluxes(std::shared_ptr<parthenon::MeshData<Real>> & /*md_mat*/,
                   std::shared_ptr<parthenon::MeshData<Real>> &md) {
     using namespace parthenon;
     const int ndim = md->GetMeshPointer()->ndim;

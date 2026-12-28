@@ -303,10 +303,10 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *hyd
         parthenon::UserHistoryOperation::sum,
         [reduction_str](MeshData<Real> *md) {
           auto pmb = md->GetBlockData(0)->GetBlockPointer();
-          auto hydro_pkg = pmb->packages.Get("Hydro");
-          const Real reduction = hydro_pkg->Param<Real>(reduction_str);
+          auto pkg = pmb->packages.Get("Hydro");
+          const Real reduction = pkg->Param<Real>(reduction_str);
           // Reset the running count for this reduction between history outputs
-          hydro_pkg->UpdateParam(reduction_str, 0.0);
+          pkg->UpdateParam(reduction_str, 0.0);
           return reduction;
         },
         reduction_str));
@@ -408,9 +408,9 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *hyd
 
     // Add field for initial perturation (must not need to be consistent but defining it
     // this way is easier for now)
-    Metadata m({Metadata::Cell, Metadata::Derived, Metadata::OneCopy},
-               std::vector<int>({3}));
-    hydro_pkg->AddField("tmp_perturb", m);
+    Metadata m_perturb({Metadata::Cell, Metadata::Derived, Metadata::OneCopy},
+                       std::vector<int>({3}));
+    hydro_pkg->AddField("tmp_perturb", m_perturb);
   }
   const auto sigma_b = pin->GetOrAddReal("problem/cluster/init_perturb", "sigma_b", 0.0);
   if (sigma_b != 0.0) {
@@ -451,9 +451,9 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *hyd
     // Add field for initial perturation (must not need to be consistent but defining it
     // this way is easier for now). Only add if not already done for the velocity.
     if (sigma_v == 0.0) {
-      Metadata m({Metadata::Cell, Metadata::Derived, Metadata::OneCopy},
-                 std::vector<int>({3}));
-      hydro_pkg->AddField("tmp_perturb", m);
+      Metadata m_perturb({Metadata::Cell, Metadata::Derived, Metadata::OneCopy},
+                         std::vector<int>({3}));
+      hydro_pkg->AddField("tmp_perturb", m_perturb);
     }
   }
 }
@@ -687,7 +687,6 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
   auto hydro_pkg = pmb->packages.Get("Hydro");
-  const auto fluid = hydro_pkg->Param<Fluid>("fluid");
   auto const &cons = md->PackVariables(std::vector<std::string>{"cons"});
   const auto num_blocks = md->NumBlocks();
 
@@ -697,8 +696,7 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
     auto few_modes_ft = hydro_pkg->Param<FewModesFT>("cluster/few_modes_ft_v");
     // Init phases on all blocks
     for (int b = 0; b < md->NumBlocks(); b++) {
-      auto pmb = md->GetBlockData(b)->GetBlockPointer();
-      few_modes_ft.SetPhases(pmb, pin);
+      few_modes_ft.SetPhases(md->GetBlockData(b)->GetBlockPointer(), pin);
     }
     // As for t_corr in few_modes_ft, the choice for dt is
     // in principle arbitrary because the inital v_hat is 0 and the v_hat_new will contain
@@ -765,8 +763,7 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
     auto few_modes_ft = hydro_pkg->Param<FewModesFT>("cluster/few_modes_ft_b");
     // Init phases on all blocks
     for (int b = 0; b < md->NumBlocks(); b++) {
-      auto pmb = md->GetBlockData(b)->GetBlockPointer();
-      few_modes_ft.SetPhases(pmb, pin);
+      few_modes_ft.SetPhases(md->GetBlockData(b)->GetBlockPointer(), pin);
     }
     // As for t_corr in few_modes_ft, the choice for dt is
     // in principle arbitrary because the inital b_hat is 0 and the b_hat_new will contain

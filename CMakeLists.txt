@@ -73,10 +73,19 @@ set(PARTHENON_DISABLE_SPARSE ON CACHE BOOL "Disable sparse (not used in AthenaPK
 set(PARTHENON_DISABLE_OPENPMD OFF CACHE BOOL "Enable OpenPMD outputs in AthenaPK by default")
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/parthenon/CMakeLists.txt)
-  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/external/parthenon parthenon)
+  # Treat headers of the external dependencies as system headers so that the AthenaPK
+  # compiler warnings (see cmake/Warnings.cmake) are only triggered by AthenaPK code.
+  set(external_system "")
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.25)
+    set(external_system SYSTEM)
+  endif()
+  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/external/parthenon parthenon
+                   ${external_system})
 else()
   find_package(parthenon REQUIRED)
 endif()
+
+include(cmake/Warnings.cmake)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 add_subdirectory(src)
@@ -86,3 +95,4 @@ if (AthenaPK_ENABLE_TESTING)
   add_subdirectory(tst/regression)
 endif()
 
+project_set_warnings(athenaPK)

@@ -53,7 +53,7 @@ bool use_input_image = false;
 parthenon::ParArrayHost<int> image_data;
 std::vector<Real> image_x, image_y;
 
-void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
   std::string input_image = pin->GetOrAddString("problem/blast", "input_image", "none");
   // read input image if provided
   use_input_image = input_image != "none";
@@ -106,13 +106,13 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
     Real img_dy = x2size / img_nx2;
 
     image_x.resize(img_nx1);
-    for (auto img_i = 0; img_i < img_nx1; img_i++) {
-      image_x.at(img_i) = x1min + 0.5 * img_dx + img_i * img_dx;
+    for (int i = 0; i < img_nx1; i++) {
+      image_x.at(i) = x1min + 0.5 * img_dx + i * img_dx;
     }
 
     image_y.resize(img_nx2);
-    for (auto img_j = 0; img_j < img_nx2; img_j++) {
-      image_y.at(img_j) = x2min + 0.5 * img_dy + img_j * img_dy;
+    for (int j = 0; j < img_nx2; j++) {
+      image_y.at(j) = x2min + 0.5 * img_dy + j * img_dy;
     }
   }
 }
@@ -202,7 +202,8 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
   u_dev.DeepCopy(u);
 }
 
-void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm) {
+void UserWorkAfterLoop(Mesh * /*mesh*/, ParameterInput * /*pin*/,
+                       parthenon::SimTime & /*tm*/) {
   image_data = {};
 }
 } // namespace blast

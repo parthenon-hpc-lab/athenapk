@@ -53,8 +53,6 @@ HydrostaticEquilibriumSphere<GravitationalField, EntropyProfile>::
                              1953.9724519818478 * units.kpc());
   rho_fix_ = pin->GetOrAddReal("problem/cluster/hydrostatic_equilibrium", "rho_fix",
                                8.607065015897638e-30 * units.g() / pow(units.kpc(), 3));
-  const Real gam = pin->GetReal("hydro", "gamma");
-  const Real gm1 = (gam - 1.0);
 
   r_sampling_ =
       pin->GetOrAddReal("problem/cluster/hydrostatic_equilibrium", "r_sampling", 4.0);
@@ -101,7 +99,7 @@ std::ostream &PRhoProfile<GravitationalField, EntropyProfile>::write_to_ostream(
   auto host_p = Kokkos::create_mirror_view(p_);
   Kokkos::deep_copy(host_p, p_);
 
-  for (int i = 0; i < host_r.extent(0); i++) {
+  for (std::size_t i = 0; i < host_r.extent(0); i++) {
     const Real r = host_r(i);
     const Real p = host_p(i);
     const Real k = sphere_.entropy_profile_.K_from_r(r);
@@ -172,7 +170,13 @@ HydrostaticEquilibriumSphere<GravitationalField, EntropyProfile>::generate_P_rho
   r_end += r_sampling_ * dr;
 
   // Compute number of cells needed
-  const auto n_r = static_cast<unsigned int>(ceil((r_end - r_start) / dr));
+  // MANUAL REVIEW: n_r used to be unsigned here but was already stored as int in
+  // PRhoProfile. It is int throughout now, which is identical for all valid sizes. It
+  // scales with (max radius of the block)/(min cell size), so check for overflow.
+  const Real n_r_real = ceil((r_end - r_start) / dr);
+  PARTHENON_REQUIRE(n_r_real < static_cast<Real>(std::numeric_limits<int>::max()),
+                    "Too many radial points required for hydrostatic profile.");
+  const int n_r = static_cast<int>(n_r_real);
   // Make R_end  consistent
   r_end = r_start + dr * (n_r - 1);
 
@@ -185,7 +189,7 @@ HydrostaticEquilibriumSphere<GravitationalField, EntropyProfile>::generate_P_rho
 template <typename GravitationalField, typename EntropyProfile>
 PRhoProfile<GravitationalField, EntropyProfile>
 HydrostaticEquilibriumSphere<GravitationalField, EntropyProfile>::generate_P_rho_profile(
-    const Real r_start, const Real r_end, const unsigned int n_r) const {
+    const Real r_start, const Real r_end, const int n_r) const {
 
   // Array of radii along which to compute the profile
   ParArray1D<parthenon::Real> device_r("PRhoProfile r", n_r);
