@@ -1,0 +1,16 @@
+diff --git a/src/pgen/cluster/stellar_feedback.cpp b/src/pgen/cluster/stellar_feedback.cpp
+index c2891cbb..1d010149 100644
+--- a/src/pgen/cluster/stellar_feedback.cpp
++++ b/src/pgen/cluster/stellar_feedback.cpp
+@@ -141,8 +141,9 @@ void StellarFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+           return;
+         }
+ 
+-        auto number_density = prim(IDN, k, j, i) / mbar;
+-        if (number_density < number_density_threshold) {
++        // Compare mass densities (rather than number densities) so that `cell_delta_rho`
++        // below is guaranteed to be negative.
++        if (prim(IDN, k, j, i) <= number_density_threshold * mbar) {
+           return;
+         }
+ 

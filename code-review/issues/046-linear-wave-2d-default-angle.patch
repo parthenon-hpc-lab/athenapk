@@ -1,0 +1,107 @@
+diff --git a/src/pgen/cpaw.cpp b/src/pgen/cpaw.cpp
+index 27410460..bc977fec 100644
+--- a/src/pgen/cpaw.cpp
++++ b/src/pgen/cpaw.cpp
+@@ -83,13 +83,17 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2size = x2max - x2min;
+   Real x3size = x3max - x3min;
+ 
++  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
++  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
++
+   // User should never input -999.9 in angles
+-  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = std::atan(x1size / x2size);
++  // No rotation out of the grid plane (2D) or axis (1D), respectively.
++  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = f2 ? std::atan(x1size / x2size) : 0.0;
+   sin_a3 = std::sin(ang_3);
+   cos_a3 = std::cos(ang_3);
+ 
+   if (ang_2 == static_cast<Real>(-999.9))
+-    ang_2 = std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size);
++    ang_2 = f3 ? std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size) : 0.0;
+   sin_a2 = std::sin(ang_2);
+   cos_a2 = std::cos(ang_2);
+ 
+@@ -99,8 +103,6 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+ 
+   // For lambda choose the smaller of the 3
+   lambda = x1;
+-  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
+-  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
+   if (f2 && ang_3 != 0.0) lambda = std::min(lambda, x2);
+   if (f3 && ang_2 != 0.0) lambda = std::min(lambda, x3);
+ 
+diff --git a/src/pgen/linear_wave.cpp b/src/pgen/linear_wave.cpp
+index 554d7da8..7aec59db 100644
+--- a/src/pgen/linear_wave.cpp
++++ b/src/pgen/linear_wave.cpp
+@@ -102,8 +102,12 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2size = x2max - x2min;
+   Real x3size = x3max - x3min;
+ 
++  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
++  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
++
+   // User should never input -999.9 in angles
+-  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = std::atan(x1size / x2size);
++  // No rotation out of the grid plane (2D) or axis (1D), respectively.
++  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = f2 ? std::atan(x1size / x2size) : 0.0;
+   sin_a3 = std::sin(ang_3);
+   cos_a3 = std::cos(ang_3);
+ 
+@@ -115,7 +119,7 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   }
+ 
+   if (ang_2 == static_cast<Real>(-999.9))
+-    ang_2 = std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size);
++    ang_2 = f3 ? std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size) : 0.0;
+   sin_a2 = std::sin(ang_2);
+   cos_a2 = std::cos(ang_2);
+ 
+@@ -130,9 +134,6 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2 = x2size * cos_a2 * sin_a3;
+   Real x3 = x3size * sin_a2;
+ 
+-  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
+-  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
+-
+   // For lambda choose the smaller of the 3
+   lambda = x1;
+   if (f2 && ang_3 != 0.0) lambda = std::min(lambda, x2);
+diff --git a/src/pgen/linear_wave_mhd.cpp b/src/pgen/linear_wave_mhd.cpp
+index 4010a0df..c3b1b5ce 100644
+--- a/src/pgen/linear_wave_mhd.cpp
++++ b/src/pgen/linear_wave_mhd.cpp
+@@ -95,8 +95,12 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2size = x2max - x2min;
+   Real x3size = x3max - x3min;
+ 
++  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
++  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
++
+   // User should never input -999.9 in angles
+-  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = std::atan(x1size / x2size);
++  // No rotation out of the grid plane (2D) or axis (1D), respectively.
++  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = f2 ? std::atan(x1size / x2size) : 0.0;
+   sin_a3 = std::sin(ang_3);
+   cos_a3 = std::cos(ang_3);
+ 
+@@ -108,7 +112,7 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   }
+ 
+   if (ang_2 == static_cast<Real>(-999.9))
+-    ang_2 = std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size);
++    ang_2 = f3 ? std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size) : 0.0;
+   sin_a2 = std::sin(ang_2);
+   cos_a2 = std::cos(ang_2);
+ 
+@@ -123,9 +127,6 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2 = x2size * cos_a2 * sin_a3;
+   Real x3 = x3size * sin_a2;
+ 
+-  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
+-  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
+-
+   // For lambda choose the smaller of the 3
+   lambda = x1;
+   if (f2 && ang_3 != 0.0) lambda = std::min(lambda, x2);

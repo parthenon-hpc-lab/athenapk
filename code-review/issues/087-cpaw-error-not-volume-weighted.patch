@@ -1,0 +1,66 @@
+diff --git a/src/pgen/cpaw.cpp b/src/pgen/cpaw.cpp
+index 27410460..16785198 100644
+--- a/src/pgen/cpaw.cpp
++++ b/src/pgen/cpaw.cpp
+@@ -141,13 +141,15 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+     for (int k = kb.s; k <= kb.e; k++) {
+       for (int j = jb.s; j <= jb.e; j++) {
+         for (int i = ib.s; i <= ib.e; i++) {
++          // Weight l1 error by cell volume
++          const Real vol = pmb->coords.CellVolume(k, j, i);
+           Real x =
+               cos_a2 * (pmb->coords.Xc<1>(i) * cos_a3 + pmb->coords.Xc<2>(j) * sin_a3) +
+               pmb->coords.Xc<3>(k) * sin_a2;
+           Real sn = std::sin(k_par * x);
+           Real cs = fac * std::cos(k_par * x);
+ 
+-          err[IDN] += std::abs(den - u(IDN, k, j, i));
++          err[IDN] += std::abs(den - u(IDN, k, j, i)) * vol;
+ 
+           Real mx = den * v_par;
+           Real my = -fac * den * v_perp * sn;
+@@ -155,9 +157,9 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+           Real m1 = mx * cos_a2 * cos_a3 - my * sin_a3 - mz * sin_a2 * cos_a3;
+           Real m2 = mx * cos_a2 * sin_a3 + my * cos_a3 - mz * sin_a2 * sin_a3;
+           Real m3 = mx * sin_a2 + mz * cos_a2;
+-          err[IM1] += std::abs(m1 - u(IM1, k, j, i));
+-          err[IM2] += std::abs(m2 - u(IM2, k, j, i));
+-          err[IM3] += std::abs(m3 - u(IM3, k, j, i));
++          err[IM1] += std::abs(m1 - u(IM1, k, j, i)) * vol;
++          err[IM2] += std::abs(m2 - u(IM2, k, j, i)) * vol;
++          err[IM3] += std::abs(m3 - u(IM3, k, j, i)) * vol;
+ 
+           Real bx = b_par;
+           Real by = b_perp * sn;
+@@ -165,21 +167,25 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+           Real b1 = bx * cos_a2 * cos_a3 - by * sin_a3 - bz * sin_a2 * cos_a3;
+           Real b2 = bx * cos_a2 * sin_a3 + by * cos_a3 - bz * sin_a2 * sin_a3;
+           Real b3 = bx * sin_a2 + bz * cos_a2;
+-          err[IB1] += std::abs(b1 - u(IB1, k, j, i));
+-          err[IB2] += std::abs(b2 - u(IB2, k, j, i));
+-          err[IB3] += std::abs(b3 - u(IB3, k, j, i));
++          err[IB1] += std::abs(b1 - u(IB1, k, j, i)) * vol;
++          err[IB2] += std::abs(b2 - u(IB2, k, j, i)) * vol;
++          err[IB3] += std::abs(b3 - u(IB3, k, j, i)) * vol;
+ 
+           Real e0 = pres / gm1 + 0.5 * (m1 * m1 + m2 * m2 + m3 * m3) / den +
+                     0.5 * (b1 * b1 + b2 * b2 + b3 * b3);
+-          err[IEN] += std::abs(e0 - u(IEN, k, j, i));
++          err[IEN] += std::abs(e0 - u(IEN, k, j, i)) * vol;
+         }
+       }
+     }
+   }
+ 
+-  // normalize errors by number of cells, compute RMS
++  // normalize errors by domain volume, compute RMS
++  const auto &mesh_size = mesh->mesh_size;
++  const Real domain_vol = (mesh_size.xmax(X1DIR) - mesh_size.xmin(X1DIR)) *
++                          (mesh_size.xmax(X2DIR) - mesh_size.xmin(X2DIR)) *
++                          (mesh_size.xmax(X3DIR) - mesh_size.xmin(X3DIR));
+   for (int i = 0; i < NGLMMHD; ++i) {
+-    err[i] = err[i] / static_cast<Real>(mesh->GetTotalCells());
++    err[i] /= domain_vol;
+   }
+ 
+   Real rms_err = 0.0;

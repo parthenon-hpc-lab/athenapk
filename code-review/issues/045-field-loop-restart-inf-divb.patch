@@ -1,0 +1,23 @@
+diff --git a/src/pgen/field_loop.cpp b/src/pgen/field_loop.cpp
+index a7a2484a..aba33b11 100644
+--- a/src/pgen/field_loop.cpp
++++ b/src/pgen/field_loop.cpp
+@@ -94,7 +94,9 @@ Real RelDivBHst(MeshData<Real> *md) {
+   return sum;
+ }
+ 
+-void ProblemInitPackageData(ParameterInput * /*pin*/, parthenon::StateDescriptor *pkg) {
++void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg) {
++  // Set here (rather than in the ProblemGenerator) as it's also required for restarts
++  B0_ = pin->GetReal("problem/field_loop", "amp");
+   auto hst_vars = pkg->Param<parthenon::HstVar_list>(parthenon::hist_param_key);
+   hst_vars.emplace_back(parthenon::HistoryOutputVar(parthenon::UserHistoryOperation::sum,
+                                                     RelDivBHst, "UserRelDivB"));
+@@ -129,7 +131,6 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+   // Read initial conditions, diffusion coefficients (if needed)
+   Real rad = pin->GetReal("problem/field_loop", "rad");
+   Real amp = pin->GetReal("problem/field_loop", "amp");
+-  B0_ = amp;
+   Real vflow = pin->GetReal("problem/field_loop", "vflow");
+   Real drat = pin->GetOrAddReal("problem/field_loop", "drat", 1.0);
+   int iprob = pin->GetInteger("problem/field_loop", "iprob");

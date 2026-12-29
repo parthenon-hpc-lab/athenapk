@@ -1,0 +1,13 @@
+diff --git a/src/pgen/cluster.cpp b/src/pgen/cluster.cpp
+index 2fc7a65d..4b0d0c2c 100644
+--- a/src/pgen/cluster.cpp
++++ b/src/pgen/cluster.cpp
+@@ -618,7 +618,7 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
+ 
+               const Real m_cross_r_x = my * z - mz * y;
+               const Real m_cross_r_y = mz * x - mx * z;
+-              const Real m_cross_r_z = mx * y - mx * y;
++              const Real m_cross_r_z = mx * y - my * x;
+ 
+               A(0, k, j, i) += m_cross_r_x / (4 * M_PI * r3);
+               A(1, k, j, i) += m_cross_r_y / (4 * M_PI * r3);

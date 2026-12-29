@@ -1,0 +1,36 @@
+diff --git a/src/pgen/cluster/magnetic_tower.cpp b/src/pgen/cluster/magnetic_tower.cpp
+index a2be10f3..b089eeac 100644
+--- a/src/pgen/cluster/magnetic_tower.cpp
++++ b/src/pgen/cluster/magnetic_tower.cpp
+@@ -181,10 +181,27 @@ void MagneticTower::ReducePowerContribs(parthenon::Real &linear_contrib,
+ 
+         const Real cell_volume = coords.CellVolume(k, j, i);
+ 
+-        // Compute the magnetic field at cell centers directly
+-        Real b_x, b_y, b_z;
+-        mt.FieldInSimCart(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k), b_x, b_y,
+-                          b_z);
++        // Compute the magnetic field from the same discrete curl of the potential that is
++        // used in AddSrcTerm() so that the scaling matches the energy actually injected.
++        // The analytic field differs from it by the truncation error, which is O(1) at
++        // the edges of a donut that is not aligned with the grid.
++        auto potential = [&](const int kk, const int jj, const int ii, Real(&a)[3]) {
++          mt.PotentialInSimCart(coords.Xc<1>(ii), coords.Xc<2>(jj), coords.Xc<3>(kk),
++                                a[0], a[1], a[2]);
++        };
++        Real a_im[3], a_ip[3], a_jm[3], a_jp[3], a_km[3], a_kp[3];
++        potential(k, j, i - 1, a_im);
++        potential(k, j, i + 1, a_ip);
++        potential(k, j - 1, i, a_jm);
++        potential(k, j + 1, i, a_jp);
++        potential(k - 1, j, i, a_km);
++        potential(k + 1, j, i, a_kp);
++        const Real b_x = (a_jp[2] - a_jm[2]) / coords.Dxc<2>(j) / 2.0 -
++                         (a_kp[1] - a_km[1]) / coords.Dxc<3>(k) / 2.0;
++        const Real b_y = (a_kp[0] - a_km[0]) / coords.Dxc<3>(k) / 2.0 -
++                         (a_ip[2] - a_im[2]) / coords.Dxc<1>(i) / 2.0;
++        const Real b_z = (a_ip[1] - a_im[1]) / coords.Dxc<1>(i) / 2.0 -
++                         (a_jp[0] - a_jm[0]) / coords.Dxc<2>(j) / 2.0;
+ 
+         // increases B**2 by 2*B0*Bnew + dt**2*Bnew**2)
+         llinear_contrib_red += (prim(IB1, k, j, i) * b_x + prim(IB2, k, j, i) * b_y +

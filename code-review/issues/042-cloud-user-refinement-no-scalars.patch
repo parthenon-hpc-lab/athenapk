@@ -1,0 +1,15 @@
+diff --git a/src/pgen/cloud.cpp b/src/pgen/cloud.cpp
+index 8cfee805..e011831f 100644
+--- a/src/pgen/cloud.cpp
++++ b/src/pgen/cloud.cpp
+@@ -258,6 +258,10 @@ parthenon::AmrTag ProblemCheckRefinementBlock(MeshBlockData<Real> *mbd) {
+ 
+   auto hydro_pkg = pmb->packages.Get("Hydro");
+   const auto nhydro = hydro_pkg->Param<int>("nhydro");
++  PARTHENON_REQUIRE_THROWS(
++      hydro_pkg->Param<int>("nscalars") > 0,
++      "refinement/type=user for the cloud problem generator requires "
++      "hydro/nscalars > 0.");
+ 
+   Real maxscalar = 0.0;
+   pmb->par_reduce(

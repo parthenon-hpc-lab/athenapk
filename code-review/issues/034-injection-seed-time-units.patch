@@ -1,0 +1,75 @@
+diff --git a/src/particles/custom_rng.hpp b/src/particles/custom_rng.hpp
+index f73e3674..38889b28 100644
+--- a/src/particles/custom_rng.hpp
++++ b/src/particles/custom_rng.hpp
+@@ -42,7 +42,7 @@ uint64_t hash(uint64_t seed) {
+ }
+ 
+ // ===================================================================================
+-// Generate a unique, deterministic seed from spatial indices, population, ID, and time
++// Generate a unique, deterministic seed from spatial indices, population, ID, and cycle
+ // Adapted from:
+ // https://ieeexplore.ieee.org/document/4273369
+ //
+@@ -53,15 +53,12 @@ uint64_t hash(uint64_t seed) {
+ // before returning so every caller gets a well-mixed value, rather than relying
+ // on each call site to remember to re-hash it. `population` (a swarm/population
+ // index) is included so different tracer populations draw independent streams
+-// even when sampling the same cell at the same time.
++// even when sampling the same cell at the same time. The cycle number, rather than the
++// time, separates the steps, so that the draws do not depend on the code units.
+ // ===================================================================================
+ 
+ KOKKOS_INLINE_FUNCTION
+-uint64_t SeedFromIndices(int k, int j, int i, int gid, int population, double time) {
+-
+-  // Convert time to an integer
+-  // Since time is of order 1, need multiplication by 1e9 to keep the precision
+-  uint64_t time_scaled = static_cast<uint64_t>(time * 1e9);
++uint64_t SeedFromIndices(int k, int j, int i, int gid, int population, int ncycle) {
+ 
+   // Combine all values using different large prime numbers
+   uint64_t seed = static_cast<uint64_t>(i) * 73856093ull;
+@@ -69,7 +66,7 @@ uint64_t SeedFromIndices(int k, int j, int i, int gid, int population, double ti
+   seed ^= static_cast<uint64_t>(k) * 83492791ull;
+   seed ^= static_cast<uint64_t>(gid) * 23456789ull;
+   seed ^= static_cast<uint64_t>(population) * 15485863ull;
+-  seed ^= static_cast<uint64_t>(time_scaled) * 53123459ull;
++  seed ^= static_cast<uint64_t>(ncycle) * 53123459ull;
+ 
+   return hash(seed);
+ }
+diff --git a/src/particles/particles_utils.cpp b/src/particles/particles_utils.cpp
+index 0f88b4f7..2802c073 100644
+--- a/src/particles/particles_utils.cpp
++++ b/src/particles/particles_utils.cpp
+@@ -76,6 +76,7 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
+ 
+   // Getting variable required for temperature
+   auto current_time = tm.time;
++  const auto ncycle = tm.ncycle;
+   Real mbar_over_kb = -1;
+   if (hydro_pkg->AllParams().hasKey("mbar_over_kb")) {
+     mbar_over_kb = hydro_pkg->Param<Real>("mbar_over_kb");
+@@ -182,8 +183,8 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
+                                      ? p_injection
+                                      : -1; // Could be replaced by e.g. SFR
+ 
+-            auto seed = SeedFromIndices(k, j, i, gid, static_cast<int>(k_population),
+-                                        current_time);
++            auto seed =
++                SeedFromIndices(k, j, i, gid, static_cast<int>(k_population), ncycle);
+             auto rnd = random_double(seed);
+             if (rnd < p_local) {
+               lnpart += 1;
+@@ -251,8 +252,8 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
+                                      ? p_injection
+                                      : -1; // Could be replaced by e.g. SFR
+ 
+-            auto seed = SeedFromIndices(k, j, i, gid, static_cast<int>(k_population),
+-                                        current_time);
++            auto seed =
++                SeedFromIndices(k, j, i, gid, static_cast<int>(k_population), ncycle);
+             auto rnd = random_double(seed);
+ 
+             if (rnd < p_local) {

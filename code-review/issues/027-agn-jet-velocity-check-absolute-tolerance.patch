@@ -1,0 +1,22 @@
+diff --git a/src/pgen/cluster/agn_feedback.cpp b/src/pgen/cluster/agn_feedback.cpp
+index 6c8247ca..2630cdff 100644
+--- a/src/pgen/cluster/agn_feedback.cpp
++++ b/src/pgen/cluster/agn_feedback.cpp
+@@ -132,11 +132,13 @@ AGNFeedback::AGNFeedback(parthenon::ParameterInput *pin,
+     kinetic_jet_temperature_ = mbar_gm1_over_kb * kinetic_jet_e_;
+   }
+ 
+-  // Verify all equations are satified. NAN's here should give failures
++  // Verify all equations are satified. NAN's here should give failures. The comparison is
++  // done relative to the available specific energy as v_jet and e_jet are generally not
++  // recovered exactly from each other in floating point arithmetic.
++  const Real jet_e_tot = efficiency_ * SQR(units.speed_of_light());
+   PARTHENON_REQUIRE(
+-      fabs(kinetic_jet_velocity_ - sqrt(2 * (efficiency_ * SQR(units.speed_of_light()) -
+-                                             (1 - efficiency_) * kinetic_jet_e_))) <
+-          10 * std::numeric_limits<Real>::epsilon(),
++      fabs(0.5 * SQR(kinetic_jet_velocity_) + (1 - efficiency_) * kinetic_jet_e_ -
++           jet_e_tot) <= 1e-8 * jet_e_tot,
+       "Specified kinetic jet velocity and temperature are incompatible with mass to "
+       "energy conversion efficiency. Either the specified velocity, temperature, or "
+       "efficiency are incompatible");

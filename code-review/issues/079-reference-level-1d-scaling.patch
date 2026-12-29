@@ -1,0 +1,22 @@
+diff --git a/src/particles/particles_utils.hpp b/src/particles/particles_utils.hpp
+index 169cf4c8..091c84cb 100644
+--- a/src/particles/particles_utils.hpp
++++ b/src/particles/particles_utils.hpp
+@@ -60,7 +60,7 @@ enum class ParticlesCriterion {
+ /* ===============================================================================
+ CalculateRefinementScale: rescale the number of particles to be added to a given
+ block to match the resolution of the `reference_level` refinement level. Each
+-refinement level multiplies the cell count by 2^ndim (4 in 2D, 8 in 3D).
++refinement level multiplies the cell count by 2^ndim.
+ =============================================================================== */
+ 
+ KOKKOS_INLINE_FUNCTION
+@@ -71,7 +71,7 @@ Real CalculateRefinementScale(const int block_level, const int root_level,
+   }
+   const int level = block_level - root_level;
+   const int dlevel = reference_level - level;
+-  const Real children_per_level = (ndim == 3) ? 8.0 : 4.0;
++  const Real children_per_level = static_cast<Real>(1 << ndim);
+   return Kokkos::pow(children_per_level, dlevel);
+ }
+ 

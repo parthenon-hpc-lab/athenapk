@@ -1,0 +1,86 @@
+diff --git a/docs/input.md b/docs/input.md
+index 9a1e755e..ee9f07f6 100644
+--- a/docs/input.md
++++ b/docs/input.md
+@@ -49,7 +49,7 @@ Parameter: `reconstruction` (string)
+ - `weno3` : WENO3 (third order)
+ - `wenoz` : WENO-Z (third order but more accurate than WENO3)
+ 
+-Note, `ppm` and `wenoz` need at least three ghost zones (`parthenon/mesh/num_ghost`).
++Note, `ppm` and `wenoz` need at least three ghost zones (`parthenon/mesh/nghost`).
+ 
+ #### Floors
+ 
+diff --git a/docs/user_pgen.md b/docs/user_pgen.md
+index 6523c952..4bb50faf 100644
+--- a/docs/user_pgen.md
++++ b/docs/user_pgen.md
+@@ -78,7 +78,7 @@ of the particular stage), see, for example, the `DednerSource` function in
+ 
+ Users can enroll a custom source function
+ ```c++
+-void MyUnsplitSource(MeshData<Real> *md, const Real beta_dt);
++void MyUnsplitSource(MeshData<Real> *md, const parthenon::SimTime &tm, const Real beta_dt);
+ ```
+ by implementing a function with that signature and assigning it to the
+ `Hydro::ProblemSourceUnsplit` callback (currently in `main.cpp`).
+@@ -91,10 +91,9 @@ If for special circumstances sources need to be added in a fully operator split
+ i.e., the source function is only called *after* the full hydro (or MHD) integration,
+ a custom function
+ ```c++
+-void MyFirstOrderSource(MeshData<Real> *md, const parthenon::SimTime &tm);
++void MyFirstOrderSource(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt);
+ ```
+ can be enrolled to the `Hydro::ProblemSourceFirstOrder` callback (currently in `main.cpp`).
+-The current `dt` can be accessed through `tm.dt`.
+ 
+ Note, as the name suggests, this method is only first order accurate (while there
+ is no requirement to call the function `MyFirstOrderSource`).
+@@ -112,7 +111,7 @@ are currently not updated after calling a source function).
+ 
+ Users can enroll a custom source function
+ ```c++
+-void MyStrangSplitSource(MeshData<Real> *md, const Real beta_dt);
++void MyStrangSplitSource(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt);
+ ```
+ by implementing a function with that signature and assigning it to the
+ `Hydro::ProblemSourceStrangSplit` callback (currently in `main.cpp`).
+@@ -131,8 +130,8 @@ Real ProblemEstimateTimestep(MeshData<Real> *md);
+ 
+ The return value is expected to be the minimum value over all blocks in the
+ contained in the `MeshData` container, cf., the hydro/mhd `EstimateTimestep` function.
+-Note, that the hyperbolic CFL value is currently applied after the function call, i.e.,
+-it is also applied to the problem specific function.
++Note, that the hyperbolic CFL value is not applied to the return value, i.e., any
++required safety factor needs to be included in the problem specific function.
+ 
+ ### Additional initialization on startup (adding variables/fields, custom history output, ...)
+ 
+diff --git a/inputs/cluster/hydro_agn_feedback.in b/inputs/cluster/hydro_agn_feedback.in
+index a909819a..ff40743d 100644
+--- a/inputs/cluster/hydro_agn_feedback.in
++++ b/inputs/cluster/hydro_agn_feedback.in
+@@ -105,7 +105,7 @@ jet_theta = 0.4
+ fixed_power = 1.65998282e-04
+ efficiency = 1e-3
+ 
+-magnetic_fraction = = 0.0
++magnetic_fraction = 0.0
+ thermal_fraction = 0.5
+ kinetic_fraction = 0.5
+ 
+diff --git a/inputs/linear_wave1d.in b/inputs/linear_wave1d.in
+index 51f016b6..3229c3e6 100644
+--- a/inputs/linear_wave1d.in
++++ b/inputs/linear_wave1d.in
+@@ -35,8 +35,8 @@ ox2_bc = periodic
+ nx3 = 1
+ x3min = -0.5
+ x3max = 0.5
+-ix2_bc = periodic
+-ox2_bc = periodic
++ix3_bc = periodic
++ox3_bc = periodic
+ 
+ <parthenon/output0>
+ file_type = hdf5

@@ -1,0 +1,36 @@
+diff --git a/tst/regression/test_suites/cluster_ito_tracers/cluster_ito_tracers.py b/tst/regression/test_suites/cluster_ito_tracers/cluster_ito_tracers.py
+index b06456f3..29fe1316 100644
+--- a/tst/regression/test_suites/cluster_ito_tracers/cluster_ito_tracers.py
++++ b/tst/regression/test_suites/cluster_ito_tracers/cluster_ito_tracers.py
+@@ -16,6 +16,8 @@ class TestCase(MonteCarloTestCase):
+     # Same injection-only run, restart and checks as cluster_tracers, with Ito
+     # advection. Its kicks are keyed on the tracer as well, so the restarted run must
+     # still reproduce the uninterrupted one. Positions are no longer cell centres but
+-    # smooth functions of the gas fluxes, hence a round-off budget like the gas's.
++    # smooth functions of the gas fluxes, hence a round-off budget like the gas's,
++    # also for the gas quantities at these positions.
+     extra_args = ["tracers/advection_method=ito"]
+     position_atol = 1e-9
++    field_atol = 1e-9
+diff --git a/tst/regression/test_suites/cluster_tracers/cluster_tracers.py b/tst/regression/test_suites/cluster_tracers/cluster_tracers.py
+index 87f6089b..a3a91a39 100644
+--- a/tst/regression/test_suites/cluster_tracers/cluster_tracers.py
++++ b/tst/regression/test_suites/cluster_tracers/cluster_tracers.py
+@@ -18,6 +18,8 @@ class TestCase(utils.test_case.TestCaseAbs):
+     # Overridden by variants of this test (cluster_tracers_rkl2, cluster_ito_tracers)
+     extra_args = []
+     position_atol = 1e-12
++    # for the gas quantities at the tracer positions
++    field_atol = 1e-12
+ 
+     def __init__(self):
+         self.steps = 2
+@@ -122,7 +124,7 @@ class TestCase(utils.test_case.TestCaseAbs):
+                     )
+                 else:
+                     matches = np.allclose(
+-                        var_data[order], ref_data[var], rtol=1e-8, atol=1e-12
++                        var_data[order], ref_data[var], rtol=1e-8, atol=self.field_atol
+                     )
+                 if not matches:
+                     diff = var_data[order].astype(float) - ref_data[var].astype(float)

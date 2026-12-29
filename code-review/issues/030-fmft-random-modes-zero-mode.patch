@@ -1,0 +1,16 @@
+diff --git a/src/utils/few_modes_ft.cpp b/src/utils/few_modes_ft.cpp
+index 6e5a2f1d..98f447a2 100644
+--- a/src/utils/few_modes_ft.cpp
++++ b/src/utils/few_modes_ft.cpp
+@@ -436,8 +436,9 @@ ParArray2D<Real> MakeRandomModes(const int num_modes, const Real k_peak,
+     }
+ 
+     // kx1 < 0.0 because we use a explicit symmetric Complex to Real transform
+-    if (ampl < 0 || k_mag < k_low || k_mag > k_high || mode_exists || hermitian_exists ||
+-        kx1 < 0.0) {
++    // k_mag == 0.0 because the mean is not a valid mode (and rejected by FewModesFT)
++    if (ampl < 0 || k_mag == 0.0 || k_mag < k_low || k_mag > k_high || mode_exists ||
++        hermitian_exists || kx1 < 0.0) {
+       continue;
+     }
+     k_vec_h(0, n_mode) = kx1;

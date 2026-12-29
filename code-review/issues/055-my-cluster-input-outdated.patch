@@ -1,0 +1,23 @@
+diff --git a/inputs/cluster/my_cluster.input b/inputs/cluster/my_cluster.input
+index bbf8e1e4..b9c3def8 100644
+--- a/inputs/cluster/my_cluster.input
++++ b/inputs/cluster/my_cluster.input
+@@ -90,7 +90,7 @@ code_time_cgs   = 3.15576e+16
+ 
+ <cooling>
+ enable_cooling   = tabular
+-table_filename   = updated_schure.cooling
++table_filename   = schure.cooling_1.0Z
+ log_temp_col     = 0 # Column to read temperature in cooling table
+ log_lambda_col   = 1 # Column to read lambda in cooling table
+ lambda_units_cgs = 1
+@@ -187,7 +187,8 @@ kinetic_jet_offset = 0.0005
+ kinetic_jet_temperature = 1000000.0
+ 
+ <problem/cluster/magnetic_tower>
+-alpha         = 20
++potential_type = li
++li_alpha      = 20
+ l_scale       = 0.001
+ initial_field = 0.12431560000204142
+ l_mass_scale  = 0.001

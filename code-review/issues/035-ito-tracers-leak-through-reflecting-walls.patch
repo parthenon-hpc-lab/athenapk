@@ -1,0 +1,40 @@
+diff --git a/src/particles/tracers/tracers.cpp b/src/particles/tracers/tracers.cpp
+index 8b6ee2fd..b997370b 100644
+--- a/src/particles/tracers/tracers.cpp
++++ b/src/particles/tracers/tracers.cpp
+@@ -999,7 +999,13 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+   // For Ito method (if needed), with ghosts from this step's exchange
+   auto ito_pack = parthenon::VariablePack<parthenon::Real>{};
+   bool ito_third = false;
++  // Reflecting walls of this block: gas does not cross them, but a random kick could
++  Kokkos::Array<bool, 6> wall{};
+   if (advection_method == AdvectMethod::Ito) {
++    for (int face = 0; face < 2 * pmb->pmy_mesh->ndim; ++face) {
++      wall[face] = pmb->boundary_flag[face] != parthenon::BoundaryFlag::block &&
++                   pmb->pmy_mesh->mesh_bc_names[face] == "reflecting";
++    }
+     ito_third = tracers_pkg->Param<int>("ito_order") == 3;
+     ito_pack = mbd->PackVariables(std::vector<std::string>{ito_moments});
+   }
+@@ -1184,9 +1190,18 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+                   step[d] = mean;
+                 }
+               }
+-              x(n) += step[0];
+-              y(n) += step[1];
+-              z(n) += step[2];
++              const Real lower[3] = {swarm_d.x_min_, swarm_d.y_min_, swarm_d.z_min_};
++              const Real upper[3] = {swarm_d.x_max_, swarm_d.y_max_, swarm_d.z_max_};
++              Real pos[3] = {x(n) + step[0], y(n) + step[1], z(n) + step[2]};
++              for (int d = 0; d < ndim; ++d) {
++                if (wall[2 * d] && pos[d] < lower[d]) pos[d] = 2.0 * lower[d] - pos[d];
++                if (wall[2 * d + 1] && pos[d] > upper[d]) {
++                  pos[d] = 2.0 * upper[d] - pos[d];
++                }
++              }
++              x(n) = pos[0];
++              y(n) = pos[1];
++              z(n) = pos[2];
+ 
+               bool unused_temp = true;
+               swarm_d.GetNeighborBlockIndex(n, x(n), y(n), z(n), unused_temp);

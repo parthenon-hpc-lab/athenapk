@@ -1,0 +1,24 @@
+diff --git a/src/hydro/srcterms/tabular_cooling.hpp b/src/hydro/srcterms/tabular_cooling.hpp
+index 9f4a2467..c73f2107 100644
+--- a/src/hydro/srcterms/tabular_cooling.hpp
++++ b/src/hydro/srcterms/tabular_cooling.hpp
+@@ -151,12 +151,17 @@ class CoolingTableObj {
+       // Inside table, interpolate assuming log spaced temperatures
+ 
+       // Determine where temp is in the table
++      // (limited to the last interval in case log_temp is at the upper end of the table)
+       const unsigned int i_temp =
+-          static_cast<unsigned int>((log_temp - log_temp_start_) / d_log_temp_);
++          std::min(static_cast<unsigned int>((log_temp - log_temp_start_) / d_log_temp_),
++                   n_temp_ - 2);
+       const Real log_temp_i = log_temp_start_ + d_log_temp_ * i_temp;
+ 
+       // log_temp should be between log_temps[i_temp] and log_temps[i_temp+1]
+-      PARTHENON_REQUIRE(log_temp >= log_temp_i && log_temp <= log_temp_i + d_log_temp_,
++      // (up to roundoff)
++      const Real eps = 1e-6 * d_log_temp_;
++      PARTHENON_REQUIRE(log_temp >= log_temp_i - eps &&
++                            log_temp <= log_temp_i + d_log_temp_ + eps,
+                         "FATAL ERROR in [CoolingTable::DeDt]: Failed to find log_temp");
+ 
+       const Real log_lambda_i = log_lambdas_(i_temp);

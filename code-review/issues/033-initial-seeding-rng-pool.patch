@@ -1,0 +1,108 @@
+diff --git a/docs/input.md b/docs/input.md
+index 9a1e755e..7d530cf7 100644
+--- a/docs/input.md
++++ b/docs/input.md
+@@ -550,10 +550,10 @@ Three seeding methods are supported:
+ 
+ - **`random_per_block`**
+   - Seeds particles randomly in each mesh block.
+-  - **Note**: the random number generator seed uses the unique block id. Therefore, simulations with the mesh decomposition (mesh and meshblock sizes) are identical independent of the number of MPI ranks used, but if the meshblock size is changed for given mesh (and thus the total number of blocks) the initial state will be different.
++  - **Note**: the random positions are keyed on the tracer ID, which depends on the unique block id. Therefore, simulations with the mesh decomposition (mesh and meshblock sizes) are identical independent of the number of MPI ranks used, but if the meshblock size is changed for given mesh (and thus the total number of blocks) the initial state will be different.
+   - Controlled by:
+     - `SWARM_NAME_initial_num_tracers_per_cell`
+-    - Optional: `SWARM_NAME_initial_rng_seed`, used as seed in addition to the block id. A global `initial_rng_seed` sets the default for all populations, and each population with its own `SWARM_NAME_initial_rng_seed` overrides it. It defaults to 0 otherwise.
++    - Optional: `SWARM_NAME_initial_rng_seed`, used as seed in addition to the tracer ID. A global `initial_rng_seed` sets the default for all populations, and each population with its own `SWARM_NAME_initial_rng_seed` overrides it. It defaults to 0 otherwise.
+ 
+ - **`user`**
+   - Uses the `ProblemSeedInitialTracers` callback to seed particles manually.
+diff --git a/src/particles/tracers/tracers.cpp b/src/particles/tracers/tracers.cpp
+index 8b6ee2fd..ee4cc0d1 100644
+--- a/src/particles/tracers/tracers.cpp
++++ b/src/particles/tracers/tracers.cpp
+@@ -63,6 +63,7 @@ constexpr uint64_t kRollHop = 1;   // leave the cell or stay
+ constexpr uint64_t kRollFace = 2;  // through which face
+ constexpr uint64_t kRollChild = 3; // CenterTracers: which child cell
+ constexpr uint64_t kRollIto = 4;   // Ito kick along x1; x2 and x3 use 5 and 6
++constexpr uint64_t kRollSeed = 7;  // initial x1 position; x2 and x3 use 8 and 9
+ 
+ // Per-step mean displacement (components 0..ndim-1), its variance (ndim..2ndim-1) and,
+ // for Ito-3, its third central moment (2ndim..3ndim-1)
+@@ -718,13 +719,7 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+ 
+         // Loading the swarm data
+         auto &swarm = pmb->meshblock_data.Get()->GetSwarmData()->Get(swarm_name);
+-        // A large per-population offset keeps each population's stream distinct
+-        // without perturbing the single-population case (k_population == 0).
+         const auto rng_seed = tracers_pkg->Param<int>(swarm_name + "_rng_seed");
+-        uint64_t seed = static_cast<uint64_t>(pmb->gid) +
+-                        static_cast<uint64_t>(rng_seed) +
+-                        static_cast<uint64_t>(k_population) * utils::custom_rng::PHI_64;
+-        RNGPool rng_pool(seed);
+ 
+         IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+         IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+@@ -769,13 +764,17 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+             "SeedInitialTracers::random_per_block", 0,
+             new_particles_context.GetNewParticlesMaxIndex(),
+             KOKKOS_LAMBDA(const int new_n) {
+-              auto rng_gen = rng_pool.get_state();
+               const int n = new_particles_context.GetNewParticleIndex(new_n);
++              id(n) = block_offset + n;
+ 
+-              const Real x_rand = x_min + rng_gen.drand() * (x_max - x_min);
+-              const Real y_rand = y_min + rng_gen.drand() * (y_max - y_min);
+-              const Real z_rand =
+-                  (nx3 > 1) ? (z_min + rng_gen.drand() * (z_max - z_min)) : z_min;
++              // Keyed on the tracer like all other draws (c.f. TracerRoll), so that the
++              // positions depend neither on thread placement nor hardware.
++              const auto roll = [&](const uint64_t dir) {
++                return TracerRoll(rng_seed, k_population, id(n), 0, kRollSeed + dir);
++              };
++              const Real x_rand = x_min + roll(0) * (x_max - x_min);
++              const Real y_rand = y_min + roll(1) * (y_max - y_min);
++              const Real z_rand = (nx3 > 1) ? (z_min + roll(2) * (z_max - z_min)) : z_min;
+ 
+               if (cell_centered_injection) {
+                 // Cell-centered seeding: find cell and place at center
+@@ -791,9 +790,7 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+                 z(n) = z_rand;
+               }
+ 
+-              // Update IDs and injection time / lifetime
+-              id(n) = block_offset + n;
+-
++              // Update injection time / lifetime
+               if (track_injection_time) {
+                 t_inj(n) = current_time;
+               }
+@@ -801,8 +798,6 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+                 ltime(n) = lifetime;
+               }
+ 
+-              rng_pool.free_state(rng_gen);
+-
+               bool on_current_mesh_block = true;
+               swarm_d.GetNeighborBlockIndex(n, x(n), y(n), z(n), on_current_mesh_block);
+             });
+diff --git a/src/particles/tracers/tracers.hpp b/src/particles/tracers/tracers.hpp
+index b22612c8..cba15762 100644
+--- a/src/particles/tracers/tracers.hpp
++++ b/src/particles/tracers/tracers.hpp
+@@ -25,8 +25,6 @@
+ #include <functional>
+ #include <memory>
+ 
+-#include "Kokkos_Random.hpp"
+-
+ #include <parthenon/driver.hpp>
+ #include <parthenon/package.hpp>
+ 
+@@ -38,8 +36,6 @@ using namespace parthenon::driver::prelude;
+ using namespace parthenon::package::prelude;
+ using parthenon::Coordinates_t;
+ 
+-using RNGPool = Kokkos::Random_XorShift64_Pool<>;
+-
+ namespace Tracers {
+ 
+ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin);

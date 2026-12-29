@@ -1,0 +1,46 @@
+diff --git a/src/utils/few_modes_ft.cpp b/src/utils/few_modes_ft.cpp
+index 6e5a2f1d..d081dfa1 100644
+--- a/src/utils/few_modes_ft.cpp
++++ b/src/utils/few_modes_ft.cpp
+@@ -175,6 +175,11 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
+                            "FMFT has only been tested with cubic meshes and constant "
+                            "dx/dy/dz. Remove this warning at your own risk.")
+ 
++  // The phases are defined with respect to the first cell center on the root grid. The
++  // first cell centers on refined levels are located closer to the domain edge, which
++  // needs to be taken into account (offset is zero on the root level).
++  const Real center_offset = 0.5 - 0.5 * std::pow(2, pmb->loc.level() - root_level);
++
+   const auto nx1 = pmb->block_size.nx(X1DIR);
+   const auto nx2 = pmb->block_size.nx(X2DIR);
+   const auto nx3 = pmb->block_size.nx(X3DIR);
+@@ -203,7 +208,8 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
+   const auto ng = fill_ghosts_ ? parthenon::Globals::nghost : 0;
+   pmb->par_for(
+       "FMFT: calc phases_i", 0, nx1 - 1 + 2 * ng, KOKKOS_LAMBDA(int i) {
+-        Real gi = static_cast<Real>((i + gis - ng) % static_cast<std::int64_t>(gnx1));
++        Real gi = static_cast<Real>((i + gis - ng) % static_cast<std::int64_t>(gnx1)) +
++                  center_offset;
+         Real w_kx;
+         Complex phase;
+ 
+@@ -217,7 +223,8 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
+ 
+   pmb->par_for(
+       "FMFT: calc phases_j", 0, nx2 - 1 + 2 * ng, KOKKOS_LAMBDA(int j) {
+-        Real gj = static_cast<Real>((j + gjs - ng) % static_cast<std::int64_t>(gnx2));
++        Real gj = static_cast<Real>((j + gjs - ng) % static_cast<std::int64_t>(gnx2)) +
++                  center_offset;
+         Real w_ky;
+         Complex phase;
+ 
+@@ -231,7 +238,8 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
+ 
+   pmb->par_for(
+       "FMFT: calc phases_k", 0, nx3 - 1 + 2 * ng, KOKKOS_LAMBDA(int k) {
+-        Real gk = static_cast<Real>((k + gks - ng) % static_cast<std::int64_t>(gnx3));
++        Real gk = static_cast<Real>((k + gks - ng) % static_cast<std::int64_t>(gnx3)) +
++                  center_offset;
+         Real w_kz;
+         Complex phase;
+ 

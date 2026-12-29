@@ -1,0 +1,23 @@
+diff --git a/src/pgen/cpaw.cpp b/src/pgen/cpaw.cpp
+index 27410460..5c8300d0 100644
+--- a/src/pgen/cpaw.cpp
++++ b/src/pgen/cpaw.cpp
+@@ -177,6 +177,18 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+     }
+   }
+ 
++#ifdef MPI_PARALLEL
++  if (parthenon::Globals::my_rank == 0) {
++    MPI_Reduce(MPI_IN_PLACE, err, NGLMMHD, MPI_PARTHENON_REAL, MPI_SUM, 0,
++               MPI_COMM_WORLD);
++  } else {
++    MPI_Reduce(err, err, NGLMMHD, MPI_PARTHENON_REAL, MPI_SUM, 0, MPI_COMM_WORLD);
++  }
++#endif
++
++  // only the root process outputs the data
++  if (parthenon::Globals::my_rank != 0) return;
++
+   // normalize errors by number of cells, compute RMS
+   for (int i = 0; i < NGLMMHD; ++i) {
+     err[i] = err[i] / static_cast<Real>(mesh->GetTotalCells());

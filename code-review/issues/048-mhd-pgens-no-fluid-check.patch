@@ -1,0 +1,84 @@
+diff --git a/src/pgen/cpaw.cpp b/src/pgen/cpaw.cpp
+index 27410460..ad98b18c 100644
+--- a/src/pgen/cpaw.cpp
++++ b/src/pgen/cpaw.cpp
+@@ -230,6 +230,9 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
++  PARTHENON_REQUIRE_THROWS(pmb->packages.Get("Hydro")->Param<Fluid>("fluid") ==
++                               Fluid::glmmhd,
++                           "The cpaw problem generator requires hydro/fluid=glmmhd.");
+   // nxN != ncellsN, in general. Allocate to extend through ghost zones, regardless # dim
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+diff --git a/src/pgen/diffusion.cpp b/src/pgen/diffusion.cpp
+index 269926f8..96138dcd 100644
+--- a/src/pgen/diffusion.cpp
++++ b/src/pgen/diffusion.cpp
+@@ -33,7 +33,8 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+ 
+   const auto iprob = pin->GetInteger("problem/diffusion", "iprob");
+   PARTHENON_REQUIRE_THROWS(mhd_enabled || !(iprob == 0 || iprob == 1 || iprob == 2 ||
+-                                            iprob == 10 || iprob == 20 || iprob == 40),
++                                            iprob == 10 || iprob == 20 || iprob == 21 ||
++                                            iprob == 22 || iprob == 40),
+                            "Selected iprob for diffusion pgen requires MHD enabled.")
+   Real t0 = 0.5;
+   Real diff_coeff = 0.0;
+diff --git a/src/pgen/field_loop.cpp b/src/pgen/field_loop.cpp
+index a7a2484a..4f697af9 100644
+--- a/src/pgen/field_loop.cpp
++++ b/src/pgen/field_loop.cpp
+@@ -107,6 +107,9 @@ void ProblemInitPackageData(ParameterInput * /*pin*/, parthenon::StateDescriptor
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
++  PARTHENON_REQUIRE_THROWS(
++      pmb->packages.Get("Hydro")->Param<Fluid>("fluid") == Fluid::glmmhd,
++      "The field_loop problem generator requires hydro/fluid=glmmhd.");
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+diff --git a/src/pgen/linear_wave_mhd.cpp b/src/pgen/linear_wave_mhd.cpp
+index 4010a0df..9542d408 100644
+--- a/src/pgen/linear_wave_mhd.cpp
++++ b/src/pgen/linear_wave_mhd.cpp
+@@ -368,6 +368,9 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
++  PARTHENON_REQUIRE_THROWS(
++      pmb->packages.Get("Hydro")->Param<Fluid>("fluid") == Fluid::glmmhd,
++      "The linear_wave_mhd problem generator requires hydro/fluid=glmmhd.");
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+diff --git a/src/pgen/orszag_tang.cpp b/src/pgen/orszag_tang.cpp
+index a034c73f..9cbcf86a 100644
+--- a/src/pgen/orszag_tang.cpp
++++ b/src/pgen/orszag_tang.cpp
+@@ -23,6 +23,9 @@ namespace orszag_tang {
+ using namespace parthenon::driver::prelude;
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
++  PARTHENON_REQUIRE_THROWS(
++      pmb->packages.Get("Hydro")->Param<Fluid>("fluid") == Fluid::glmmhd,
++      "The orszag_tang problem generator requires hydro/fluid=glmmhd.");
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+diff --git a/src/pgen/rand_blast.cpp b/src/pgen/rand_blast.cpp
+index 93902363..16f28825 100644
+--- a/src/pgen/rand_blast.cpp
++++ b/src/pgen/rand_blast.cpp
+@@ -117,6 +117,9 @@ void ProblemInitPackageData(ParameterInput * /*pin*/, StateDescriptor * /*pkg*/)
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
++  PARTHENON_REQUIRE_THROWS(
++      pmb->packages.Get("Hydro")->Param<Fluid>("fluid") == Fluid::glmmhd,
++      "The rand_blast problem generator requires hydro/fluid=glmmhd.");
+   // nxN != ncellsN, in general. Allocate to extend through ghost zones, regardless # dim
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);

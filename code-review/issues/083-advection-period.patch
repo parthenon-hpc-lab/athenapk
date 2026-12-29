@@ -1,0 +1,26 @@
+diff --git a/src/pgen/advection.cpp b/src/pgen/advection.cpp
+index a59442d0..b209b49d 100644
+--- a/src/pgen/advection.cpp
++++ b/src/pgen/advection.cpp
+@@ -56,13 +56,18 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   const auto vy = pin->GetOrAddReal("problem/advection", "vy", 0.0);
+   const auto vz = pin->GetOrAddReal("problem/advection", "vz", 0.0);
+ 
+-  const auto vmag = std::sqrt(vx * vx + vy * vy + vz * vz) + TINY_NUMBER;
+-  const auto diag = std::sqrt(x1size * x1size + x2size * x2size + x3size * x3size);
++  // Longest crossing time along any coordinate direction, i.e., the period if the flow is
++  // along an axis or a (face or space) diagonal.
++  Real period = 0.0;
++  if (vx != 0.0) period = std::max(period, x1size / std::abs(vx));
++  if (vy != 0.0) period = std::max(period, x2size / std::abs(vy));
++  if (vz != 0.0) period = std::max(period, x3size / std::abs(vz));
++  if (period == 0.0) return; // static setup, keep tlim
+ 
+   // TODO(pgrete) see how to get access to the SimTime object outside the driver
+   // reinterpret tlim as the number of orbital periods
+   Real tlim = pin->GetReal("parthenon/time", "tlim");
+-  Real ntlim = diag / vmag * tlim;
++  Real ntlim = period * tlim;
+   tlim = ntlim;
+   pin->SetReal("parthenon/time", "tlim", ntlim);
+ }

@@ -1,0 +1,53 @@
+diff --git a/src/pgen/rand_blast.cpp b/src/pgen/rand_blast.cpp
+index 93902363..6913ebc9 100644
+--- a/src/pgen/rand_blast.cpp
++++ b/src/pgen/rand_blast.cpp
+@@ -20,6 +20,7 @@
+ #include <cmath>     // sqrt()
+ #include <cstdio>    // fopen(), fprintf(), freopen()
+ #include <iostream>  // endl
++#include <limits>    // numeric_limits
+ #include <sstream>   // stringstream
+ #include <stdexcept> // runtime_error
+ #include <string>    // c_str()
+@@ -59,19 +60,20 @@ const Kokkos::Array<std::array<Real, 3>, num_blast> blasts_ = {{
+ 
+ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real) {
+   const Real dt_between_blasts = 0.00125;
+-  Real time_this_blast = -1.0;
+-  int blast_i = -1; // numer of blast to use. Negative -> no blast
++  // First and last blast to use (as multiple blasts may happen during a long timestep)
++  int blast_s = num_blast;
++  int blast_e = -1;
+ 
+   for (int i = 0; i < num_blast; i++) {
+-    time_this_blast = static_cast<Real>(i + 1) * dt_between_blasts;
++    const Real time_this_blast = static_cast<Real>(i + 1) * dt_between_blasts;
+     // this blast falls in intervall of current timestep
+     if ((time_this_blast >= tm.time) && (time_this_blast < tm.time + tm.dt)) {
+-      blast_i = i;
+-      break;
++      blast_s = std::min(blast_s, i);
++      blast_e = i;
+     }
+   }
+ 
+-  if (blast_i < 0) {
++  if (blast_e < 0) {
+     return;
+   }
+   auto cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
+@@ -93,8 +95,11 @@ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real)
+         Real x = coords.Xc<1>(i);
+         Real y = coords.Xc<2>(j);
+         Real z = coords.Xc<3>(k);
+-        Real dist = std::sqrt(SQR(x - blasts[blast_i][0]) + SQR(y - blasts[blast_i][1]) +
+-                              SQR(z - blasts[blast_i][2]));
++        Real dist = std::numeric_limits<Real>::max();
++        for (int n = blast_s; n <= blast_e; n++) {
++          dist = std::min(dist, std::sqrt(SQR(x - blasts[n][0]) + SQR(y - blasts[n][1]) +
++                                          SQR(z - blasts[n][2])));
++        }
+ 
+         if (dist < 0.005) {
+           cons(IEN, k, j, i) = 13649.6 / gm1 +

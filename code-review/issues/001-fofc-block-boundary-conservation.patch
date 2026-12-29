@@ -1,0 +1,170 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..cb2a0c8c 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -501,10 +501,18 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+     if (fluid == Fluid::euler) {
+       pkg->AddParam<FirstOrderFluxCorrectFun_t *>("first_order_flux_correct_fun",
+                                                   FirstOrderFluxCorrect<Fluid::euler>);
++      pkg->AddParam<ApplyNeighborFluxCorrectFun_t *>(
++          "apply_neighbor_flux_correct_fun", ApplyNeighborFluxCorrect<Fluid::euler>);
+     } else if (fluid == Fluid::glmmhd) {
+       pkg->AddParam<FirstOrderFluxCorrectFun_t *>("first_order_flux_correct_fun",
+                                                   FirstOrderFluxCorrect<Fluid::glmmhd>);
++      pkg->AddParam<ApplyNeighborFluxCorrectFun_t *>(
++          "apply_neighbor_flux_correct_fun", ApplyNeighborFluxCorrect<Fluid::glmmhd>);
+     }
++    // Marks cells with corrected fluxes. Exchanged between blocks so that both blocks
++    // sharing a face use the same (corrected) flux, see ApplyNeighborFluxCorrect.
++    pkg->AddField("fofc_flag", Metadata({Metadata::Cell, Metadata::Derived,
++                                         Metadata::OneCopy, Metadata::FillGhost}));
+   }
+ 
+   if (pin->DoesBlockExist("units")) {
+@@ -1312,6 +1320,17 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+ 
+   const int ndim = pmb->pmy_mesh->ndim;
+ 
++  auto flag_pack = u0_data->PackVariables(std::vector<std::string>{"fofc_flag"});
++  const auto ibe = pmb->cellbounds.GetBoundsI(IndexDomain::entire);
++  const auto jbe = pmb->cellbounds.GetBoundsJ(IndexDomain::entire);
++  const auto kbe = pmb->cellbounds.GetBoundsK(IndexDomain::entire);
++  parthenon::par_for(
++      DEFAULT_LOOP_PATTERN, "Reset fofc_flag", parthenon::DevExecSpace(), 0,
++      flag_pack.GetDim(5) - 1, kbe.s, kbe.e, jbe.s, jbe.e, ibe.s, ibe.e,
++      KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
++        flag_pack(b, 0, k, j, i) = 0.0;
++      });
++
+   constexpr int NVAR = GetNVars<fluid>();
+ 
+   auto riemann = Riemann<fluid, RiemannSolver::llf>();
+@@ -1386,6 +1405,7 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+             riemann.Solve(eos, k, j, i, IV3, u0_prim, u0_cons, c_h);
+             riemann.Solve(eos, k + 1, j, i, IV3, u0_prim, u0_cons, c_h);
+           }
++          flag_pack(b, 0, k, j, i) = 1.0;
+           lnum_corrected += 1;
+         },
+         Kokkos::Sum<std::int64_t>(num_corrected),
+@@ -1401,4 +1421,58 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+   return TaskStatus::complete;
+ }
+ 
++// FirstOrderFluxCorrect only corrects the fluxes of the interior cells of each block. For
++// faces shared between blocks this would result in different fluxes on either side (and,
++// thus, violate conservation) if only one of the adjacent cells was corrected. Therefore,
++// apply the correction also if the ghost cell (whose fofc_flag was set in the neighboring
++// block) was corrected. The result is identical as the prims in ghost cells are in sync.
++template <Fluid fluid>
++TaskStatus ApplyNeighborFluxCorrect(MeshData<Real> *md) {
++  auto pmb = md->GetBlockData(0)->GetBlockPointer();
++  const auto ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
++  const auto jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
++  const auto kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
++
++  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
++  auto cons_pack = md->PackVariablesAndFluxes(flags_ind);
++  const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
++  const auto &flag_pack = md->PackVariables(std::vector<std::string>{"fofc_flag"});
++
++  auto pkg = pmb->packages.Get("Hydro");
++  const auto &eos =
++      pkg->Param<typename std::conditional<fluid == Fluid::euler, AdiabaticHydroEOS,
++                                           AdiabaticGLMMHDEOS>::type>("eos");
++  const Real c_h = fluid == Fluid::glmmhd ? pkg->Param<Real>("c_h") : 0.0;
++  const int ndim = pmb->pmy_mesh->ndim;
++  auto riemann = Riemann<fluid, RiemannSolver::llf>();
++
++  parthenon::par_for(
++      DEFAULT_LOOP_PATTERN, "ApplyNeighborFluxCorrect", parthenon::DevExecSpace(), 0,
++      cons_pack.GetDim(5) - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
++      KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
++        const auto &prim = prim_pack(b);
++        auto &cons = cons_pack(b);
++        if (i == ib.s && flag_pack(b, 0, k, j, i - 1) > 0.0) {
++          riemann.Solve(eos, k, j, i, IV1, prim, cons, c_h);
++        }
++        if (i == ib.e && flag_pack(b, 0, k, j, i + 1) > 0.0) {
++          riemann.Solve(eos, k, j, i + 1, IV1, prim, cons, c_h);
++        }
++        if (ndim >= 2 && j == jb.s && flag_pack(b, 0, k, j - 1, i) > 0.0) {
++          riemann.Solve(eos, k, j, i, IV2, prim, cons, c_h);
++        }
++        if (ndim >= 2 && j == jb.e && flag_pack(b, 0, k, j + 1, i) > 0.0) {
++          riemann.Solve(eos, k, j + 1, i, IV2, prim, cons, c_h);
++        }
++        if (ndim >= 3 && k == kb.s && flag_pack(b, 0, k - 1, j, i) > 0.0) {
++          riemann.Solve(eos, k, j, i, IV3, prim, cons, c_h);
++        }
++        if (ndim >= 3 && k == kb.e && flag_pack(b, 0, k + 1, j, i) > 0.0) {
++          riemann.Solve(eos, k + 1, j, i, IV3, prim, cons, c_h);
++        }
++      });
++
++  return TaskStatus::complete;
++}
++
+ } // namespace Hydro
+diff --git a/src/hydro/hydro.hpp b/src/hydro/hydro.hpp
+index 7310bdca..92d62efa 100644
+--- a/src/hydro/hydro.hpp
++++ b/src/hydro/hydro.hpp
+@@ -52,6 +52,11 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+                                  const Real gam0, const Real gam1, const Real beta_dt);
+ using FirstOrderFluxCorrectFun_t = decltype(FirstOrderFluxCorrect<Fluid::glmmhd>);
+ 
++// Apply corrections of cells in neighboring blocks to the shared faces.
++template <Fluid fluid>
++TaskStatus ApplyNeighborFluxCorrect(MeshData<Real> *md);
++using ApplyNeighborFluxCorrectFun_t = decltype(ApplyNeighborFluxCorrect<Fluid::glmmhd>);
++
+ using FluxFunKey_t = std::tuple<Fluid, Reconstruction, RiemannSolver>;
+ 
+ // Add flux function pointer to map containing all compiled in flux functions
+diff --git a/src/hydro/hydro_driver.cpp b/src/hydro/hydro_driver.cpp
+index 4decb004..2a7920bf 100644
+--- a/src/hydro/hydro_driver.cpp
++++ b/src/hydro/hydro_driver.cpp
+@@ -560,6 +560,19 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
+       first_order_flux_correct =
+           tl.AddTask(calc_flux, first_order_flux_correct_fun, mu0.get(), mu1.get(),
+                      stage_weight, start_weight, beta_dt);
++      // Use identical fluxes on faces shared between blocks
++      auto &mu0_flag = pmesh->mesh_data.AddShallow("fofc_flag_exchange", mu0,
++                                                   std::vector<std::string>{"fofc_flag"});
++      const auto any = parthenon::BoundaryType::any;
++      auto start_flag = tl.AddTask(none, parthenon::StartReceiveBoundBufs<any>, mu0_flag);
++      auto exchange_flag = parthenon::AddBoundaryExchangeTasks(
++          first_order_flux_correct | start_flag, tl, mu0_flag, pmesh->multilevel,
++          Tracers::ApplyItoBoundaryConditions);
++      first_order_flux_correct =
++          tl.AddTask(exchange_flag,
++                     hydro_pkg->Param<ApplyNeighborFluxCorrectFun_t *>(
++                         "apply_neighbor_flux_correct_fun"),
++                     mu0.get());
+     }
+ 
+     auto send_flx = tl.AddTask(first_order_flux_correct,
+diff --git a/src/particles/tracers/tracers.cpp b/src/particles/tracers/tracers.cpp
+index 8b6ee2fd..f7c02ea0 100644
+--- a/src/particles/tracers/tracers.cpp
++++ b/src/particles/tracers/tracers.cpp
+@@ -954,11 +954,15 @@ std::shared_ptr<MeshData<Real>> &HydroExchangeData(std::shared_ptr<MeshData<Real
+   auto *pmesh = md->GetParentPointer();
+   const auto advection_method =
+       pmesh->packages.Get("tracers")->Param<AdvectMethod>("advection_method");
+-  if (advection_method != AdvectMethod::Ito || md->NumBlocks() == 0) return md;
++  // The marker for first order flux correction is also exchanged separately
++  const bool fofc = pmesh->packages.Get("Hydro")->Param<bool>("first_order_flux_correct");
++  if ((advection_method != AdvectMethod::Ito && !fofc) || md->NumBlocks() == 0) return md;
+ 
+   std::vector<std::string> names;
+   for (const auto &var : md->GetBlockData(0)->GetVariableVector()) {
+-    if (var->label() != ito_moments) names.push_back(var->label());
++    if (var->label() != ito_moments && var->label() != "fofc_flag") {
++      names.push_back(var->label());
++    }
+   }
+   return pmesh->mesh_data.AddShallow("tracers_hydro_exchange", md, names);
+ }

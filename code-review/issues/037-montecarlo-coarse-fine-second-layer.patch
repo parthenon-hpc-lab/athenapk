@@ -1,0 +1,169 @@
+diff --git a/src/particles/tracers/tracers.cpp b/src/particles/tracers/tracers.cpp
+index 8b6ee2fd..a29fd0b7 100644
+--- a/src/particles/tracers/tracers.cpp
++++ b/src/particles/tracers/tracers.cpp
+@@ -1008,6 +1008,10 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+   const auto ncycle = tm.ncycle;
+ 
+   auto ndim = pmb->pmy_mesh->ndim;
++  const bool multilevel = pmb->pmy_mesh->multilevel;
++  const IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
++  const IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
++  const IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+ 
+   // Looping on the N independent swarms
+   for (std::size_t k_population = 0; k_population < swarm_names.size(); ++k_population) {
+@@ -1147,10 +1151,19 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+               const int j_new = j + dj;
+               const int k_new = k + dk;
+ 
+-              // Updating position
+-              x(n) = coords.Xc<1>(i_new);
+-              y(n) = coords.Xc<2>(j_new);
+-              z(n) = coords.Xc<3>(k_new);
++              // Updating position. The neighboring block may be finer: only its first
++              // cell layer received the mass of this face, so stop a quarter cell behind
++              // the face, i.e. at the center of that layer. CenterTracers does the rest.
++              if (multilevel && (i_new < ib.s || i_new > ib.e || j_new < jb.s ||
++                                 j_new > jb.e || k_new < kb.s || k_new > kb.e)) {
++                x(n) = coords.Xc<1>(i) + 0.75 * di * dx;
++                y(n) = coords.Xc<2>(j) + 0.75 * dj * dy;
++                z(n) = coords.Xc<3>(k) + 0.75 * dk * dz;
++              } else {
++                x(n) = coords.Xc<1>(i_new);
++                y(n) = coords.Xc<2>(j_new);
++                z(n) = coords.Xc<3>(k_new);
++              }
+ 
+               bool unused_temp = true;
+               swarm_d.GetNeighborBlockIndex(n, x(n), y(n), z(n), unused_temp);
+@@ -1201,12 +1214,11 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+ } // AdvectTracers
+ 
+ /* ===============================================================================
+-CenterTracers: if the advection method is Monte Carlo, tracers are always moved by
+-one cell. So if ones is transmitted to a neighboring (thinner) refinement, it will
+-initially sit at the middle of an oct. Following Cadiou et al. 2019, we randomly
+-select one of the 8 cells belonging to that oct and replace the tracer in it. If
+-the tracer was transmitted to a coarser region, its position is simply updated to
+-the center of the host cell (see diagrams)
++CenterTracers: if the advection method is Monte Carlo, tracers sit at cell centers, but
++those that just entered a block were left a quarter of their old cell behind the face
++they crossed. In a block of the same or a coarser level, they move to the center of the
++host cell. In a finer block, they move to one of the 2^(ndim-1) cells that share the
++crossed coarse face, picked at random (see diagrams).
+ =============================================================================== */
+ TaskStatus CenterTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+ 
+@@ -1220,6 +1232,9 @@ TaskStatus CenterTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+   }
+   auto block_level = pmb->loc.level();
+   auto ndim = pmb->pmy_mesh->ndim;
++  const IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
++  const IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
++  const IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+   const auto ncycle = tm.ncycle;
+   auto swarm_names = tracers_pkg->Param<std::vector<std::string>>("swarm_names");
+ 
+@@ -1245,72 +1260,47 @@ TaskStatus CenterTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+         "CenterTracers::PartLoop", 0, max_active_index, KOKKOS_LAMBDA(const int n) {
+           if (swarm_d.IsActive(n)) {
+ 
+-            // Recentering only if level has changed
+-            const int particle_level = level(n);
+-            // FillTracers hasn't yet been called, so particle_level corresponds to the
++            // FillTracers hasn't yet been called, so level(n) corresponds to the
+             // refinement level before advection / communication.
+-            if (particle_level < block_level) {
++            int k, j, i;
++            swarm_d.Xtoijk(x(n), y(n), z(n), i, j, k);
++            if (level(n) < block_level) {
+ 
+               // ======================================================================
+-              // Particle P just entered a more refined level. It sits at the center of
+-              // the oct (P' position). We select one of the 8 neighboring cell by
+-              // randomly generating displacement wrt to the oct center, and overwrite
+-              // x/y/z(n) as being the center of the obtained host cell (P* position).
++              // Particle P just entered a more refined level. It sits at P', the center
++              // of the coarse face shifted into the first layer of fine cells, i.e., at a
++              // fine cell center along the hop and at a fine cell corner across it. Pick
++              // one of the two cells next to the corner in each direction across.
+ 
+               //   +-------+---+---+
+-              //   |       |   |   |
+-              //   |   P------>P'--+
+               //   |       | P*|   |
++              //   |   P-->P'--+---+
++              //   |       |   |   |
+               //   +-------+---+---+
+ 
+               // ======================================================================
+ 
+-              // {i-1,i} (and {j-1,j}, {k-1,k} in 3D) are the coarse cell's actual
+-              // two children per axis; randomly pick one combination of the 4 (2D) or
+-              // 8 (3D). The coarse center is a fine cell corner, where round-off could
+-              // tip Xtoijk's floor to either side, so look half a fine cell further.
+-              int k, j, i;
+-              swarm_d.Xtoijk(x(n) + 0.5 * coords.Dxc<1>(), y(n) + 0.5 * coords.Dxc<2>(),
+-                             z(n) + 0.5 * coords.Dxc<3>(), i, j, k);
+-
+-              const int n_children = (ndim == 3) ? 8 : 4;
+-              const int chosen_cell =
+-                  static_cast<int>(n_children * TracerRoll(rng_seed, k_population, id(n),
+-                                                           ncycle, kRollChild));
+-
+-              // Decode chosen_cell bits: 0 keeps the floored index, 1 steps back one.
+-              int di = (chosen_cell & 1) ? 0 : -1;
+-              int dj = (chosen_cell & 2) ? 0 : -1;
+-
+-              x(n) = coords.Xc<1>(i + di);
+-              y(n) = coords.Xc<2>(j + dj);
+-              if (ndim == 3) {
+-                int dk = (chosen_cell & 4) ? 0 : -1;
+-                z(n) = coords.Xc<3>(k + dk);
++              const int chosen_cell = static_cast<int>(
++                  8 * TracerRoll(rng_seed, k_population, id(n), ncycle, kRollChild));
++              // Position in units of cells is an integer at corners
++              const auto child = [&](const Real pos, const int bit) {
++                const int corner = static_cast<int>(Kokkos::round(pos));
++                return (Kokkos::fabs(pos - corner) < 0.25)
++                           ? corner - ((chosen_cell & bit) ? 0 : 1)
++                           : static_cast<int>(Kokkos::floor(pos));
++              };
++              i = ib.s + child((x(n) - coords.Xf<1>(ib.s)) / coords.Dxc<1>(), 1);
++              if (ndim > 1) {
++                j = jb.s + child((y(n) - coords.Xf<2>(jb.s)) / coords.Dxc<2>(), 2);
++              }
++              if (ndim > 2) {
++                k = kb.s + child((z(n) - coords.Xf<3>(kb.s)) / coords.Dxc<3>(), 4);
+               }
+-
+-            } else if (particle_level > block_level) {
+-
+-              // ======================================================================
+-              // Particle P just entered a coarser level. It sits in the lower left
+-              // quarter of the coarser cell (P' position). Need to center it to the
+-              // actual coarser cell center (P* position).
+-
+-              //   +---+---+-------+
+-              //   |   |   |       |
+-              //   +---+---+   P*  |
+-              //   |   | P-->P'    |
+-              //   +---+---+-------+
+-              // ======================================================================
+-
+-              int k, j, i;
+-              swarm_d.Xtoijk(x(n), y(n), z(n), i, j, k);
+-
+-              // Recentering position to the coarser cell center
+-              x(n) = coords.Xc<1>(i);
+-              y(n) = coords.Xc<2>(j);
+-              z(n) = coords.Xc<3>(k);
+             }
++
++            x(n) = coords.Xc<1>(i);
++            y(n) = coords.Xc<2>(j);
++            z(n) = coords.Xc<3>(k);
+           }
+         });
+   }

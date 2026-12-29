@@ -1,0 +1,15 @@
+diff --git a/src/pgen/field_loop.cpp b/src/pgen/field_loop.cpp
+index a7a2484a..6326aae1 100644
+--- a/src/pgen/field_loop.cpp
++++ b/src/pgen/field_loop.cpp
+@@ -295,8 +295,8 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+     for (int j = jb.s; j <= jb.e; j++) {
+       for (int i = ib.s; i <= ib.e; i++) {
+         u(IDN, k, j, i) = 1.0;
+-        if ((SQR(coords.Xc<1>(i)) + SQR(coords.Xc<2>(j)) + SQR(coords.Xc<3>(k))) <
+-            rad * rad) {
++        // The vector potential is only non-zero inside the loop (for every iprob)
++        if (ax(k, j, i) != 0.0 || ay(k, j, i) != 0.0 || az(k, j, i) != 0.0) {
+           u(IDN, k, j, i) = drat;
+         }
+         u(IM1, k, j, i) = u(IDN, k, j, i) * vflow * x1size;

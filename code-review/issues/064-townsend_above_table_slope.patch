@@ -1,0 +1,43 @@
+diff --git a/src/hydro/srcterms/tabular_cooling.cpp b/src/hydro/srcterms/tabular_cooling.cpp
+index 6cd77a09..83936f26 100644
+--- a/src/hydro/srcterms/tabular_cooling.cpp
++++ b/src/hydro/srcterms/tabular_cooling.cpp
+@@ -228,8 +228,9 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+     Kokkos::deep_copy(lambdas_, host_lambdas);
+     Kokkos::deep_copy(temps_, host_temps);
+ 
+-    // Coeffs are for intervals, i.e., only n_temp_ - 1 entries
+-    const auto n_bins = n_temp_ - 1;
++    // Coeffs are for intervals, i.e., n_temp_ - 1 entries plus one for free-free cooling
++    // above the table (matching CoolingTableObj::DeDt)
++    const auto n_bins = n_temp_;
+     townsend_Y_k_ = ParArray1D<Real>("townsend_Y_k_", n_bins);
+     townsend_alpha_k_ = ParArray1D<Real>("townsend_alpha_k_", n_bins);
+ 
+@@ -238,7 +239,7 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+     auto host_townsend_alpha_k = Kokkos::create_mirror_view(townsend_alpha_k_);
+ 
+     // Initialize piecewise power law indices
+-    for (unsigned int i = 0; i < n_bins; i++) {
++    for (unsigned int i = 0; i < n_bins - 1; i++) {
+       // Could use log_lambdas_ here, but using lambdas_ instead as they've already been
+       // converted to code units.
+       host_townsend_alpha_k(i) =
+@@ -247,14 +248,15 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+       PARTHENON_REQUIRE(host_townsend_alpha_k(i) != 1.0,
+                         "Need to implement special case for Townsend piecewise fits.");
+     }
++    host_townsend_alpha_k(n_bins - 1) = 0.5;
+ 
+     // Calculate TEF (temporal evolution functions Y_k recursively), (Eq. A6)
+     host_townsend_Y_k(n_bins - 1) = 0.0; // Last Y_N = Y(T_ref) = 0
+ 
+     for (int i = n_bins - 2; i >= 0; i--) {
+       const auto alpha_k_m1 = host_townsend_alpha_k(i) - 1.0;
+-      const auto step = (host_lambdas(n_bins) / host_lambdas(i)) *
+-                        (host_temps(i) / host_temps(n_bins)) *
++      const auto step = (host_lambdas(n_bins - 1) / host_lambdas(i)) *
++                        (host_temps(i) / host_temps(n_bins - 1)) *
+                         (std::pow(host_temps(i) / host_temps(i + 1), alpha_k_m1) - 1.0) /
+                         alpha_k_m1;
+ 

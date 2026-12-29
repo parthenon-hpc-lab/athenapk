@@ -1,0 +1,15 @@
+diff --git a/src/pgen/cluster/snia_feedback.cpp b/src/pgen/cluster/snia_feedback.cpp
+index 7106f8ae..ffb541dc 100644
+--- a/src/pgen/cluster/snia_feedback.cpp
++++ b/src/pgen/cluster/snia_feedback.cpp
+@@ -42,7 +42,9 @@ SNIAFeedback::SNIAFeedback(parthenon::ParameterInput *pin,
+   bcg_gravity_.include_nfw_g_ = false;
+   bcg_gravity_.include_smbh_g_ = false;
+ 
+-  PARTHENON_REQUIRE(disabled_ || bcg_gravity_.which_bcg_g_ != BCG::NONE,
++  PARTHENON_REQUIRE(disabled_ ||
++                        (power_per_bcg_mass_ == 0 && mass_rate_per_bcg_mass_ == 0) ||
++                        bcg_gravity_.which_bcg_g_ != BCG::NONE,
+                     "BCG must be defined for SNIA Feedback to be enabled");
+   hydro_pkg->AddParam<SNIAFeedback>("snia_feedback", *this);
+ }

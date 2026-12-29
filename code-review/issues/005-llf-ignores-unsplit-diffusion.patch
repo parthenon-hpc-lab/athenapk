@@ -1,0 +1,15 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..d985d177 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -1053,6 +1053,10 @@ TaskStatus CalculateFluxesTight(std::shared_ptr<MeshData<Real>> &md) {
+         }
+       });
+ 
++  if (pkg->Param<DiffInt>("diffint") == DiffInt::unsplit) {
++    CalcDiffFluxes(pkg.get(), md.get());
++  }
++
+   return TaskStatus::complete;
+ }
+ 

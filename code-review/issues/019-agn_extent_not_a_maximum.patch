@@ -1,0 +1,23 @@
+diff --git a/src/pgen/cluster/cluster_reductions.cpp b/src/pgen/cluster/cluster_reductions.cpp
+index 75a3272c..36f027d8 100644
+--- a/src/pgen/cluster/cluster_reductions.cpp
++++ b/src/pgen/cluster/cluster_reductions.cpp
+@@ -87,13 +87,16 @@ parthenon::Real LocalReduceAGNExtent(parthenon::MeshData<parthenon::Real> *md) {
+ 
+         const auto r2 = SQR(coords.Xc<1>(k, j, i)) + SQR(coords.Xc<2>(k, j, i)) +
+                         SQR(coords.Xc<3>(k, j, i));
+-        if (cons(nhydro, k, j, i) / cons(IDN, k, j, i) > tracer_thresh && r2 > max_r2) {
++        if (cons(nhydro, k, j, i) / cons(IDN, k, j, i) > tracer_thresh &&
++            r2 > max_r2_team) {
+           max_r2_team = r2;
+         }
+       },
+       Kokkos::Max<Real>(max_r2));
+ 
+-  return std::sqrt(max_r2);
++  // The reduction yields the identity of Max (a negative number) if no cell is above the
++  // threshold
++  return std::sqrt(std::max(max_r2, static_cast<Real>(0.0)));
+ }
+ 
+ } // namespace cluster

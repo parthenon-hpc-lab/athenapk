@@ -1,0 +1,22 @@
+diff --git a/src/refinement/gradient.cpp b/src/refinement/gradient.cpp
+index ca82eb6a..61d9a584 100644
+--- a/src/refinement/gradient.cpp
++++ b/src/refinement/gradient.cpp
+@@ -52,7 +52,16 @@ AmrTag PressureGradient(MeshBlockData<Real> *rc) {
+         },
+         Kokkos::Max<Real>(maxeps));
+   } else {
+-    return AmrTag::same;
++    int k = kb.s;
++    int j = jb.s;
++    pmb->par_reduce(
++        "check refine: pressure gradient", ib.s - 1, ib.e + 1,
++        KOKKOS_LAMBDA(const int i, Real &lmaxeps) {
++          Real eps =
++              0.5 * std::abs(w(IPR, k, j, i + 1) - w(IPR, k, j, i - 1)) / w(IPR, k, j, i);
++          lmaxeps = std::max(lmaxeps, eps);
++        },
++        Kokkos::Max<Real>(maxeps));
+   }
+ 
+   if (maxeps > threshold) return AmrTag::refine;

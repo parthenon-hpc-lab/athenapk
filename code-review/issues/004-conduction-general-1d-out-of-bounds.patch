@@ -1,0 +1,30 @@
+diff --git a/src/hydro/diffusion/conduction.cpp b/src/hydro/diffusion/conduction.cpp
+index fc41c991..ff074636 100644
+--- a/src/hydro/diffusion/conduction.cpp
++++ b/src/hydro/diffusion/conduction.cpp
+@@ -286,12 +286,14 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
+         auto &cons = cons_pack(b);
+         const auto &prim = prim_pack(b);
+ 
+-        // Variables only required in 3D case
++        // Variables only required in 2D/3D case
++        Real dTdy = 0.0;
+         Real dTdz = 0.0;
+ 
+         // clang-format off
+-        /* Monotonized temperature difference dT/dy */
+-        const auto dTdy =
++        if (ndim >= 2) {
++          /* Monotonized temperature difference dT/dy, 2D/3D problem ONLY */
++          dTdy =
+             limiters::lim4(prim(IPR, k, j + 1, i    ) / prim(IDN, k, j + 1, i    ) -
+                            prim(IPR, k, j    , i    ) / prim(IDN, k, j    , i    ),
+                            prim(IPR, k, j    , i    ) / prim(IDN, k, j    , i    ) -
+@@ -301,6 +303,7 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
+                            prim(IPR, k, j    , i - 1) / prim(IDN, k, j    , i - 1) -
+                            prim(IPR, k, j - 1, i - 1) / prim(IDN, k, j - 1, i - 1)) /
+             coords.Dxc<2>( k, j, i);
++        }
+ 
+         if (ndim >= 3) {
+           /* Monotonized temperature difference dT/dz, 3D problem ONLY */

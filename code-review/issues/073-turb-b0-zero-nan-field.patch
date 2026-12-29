@@ -1,0 +1,14 @@
+diff --git a/src/pgen/turbulence.cpp b/src/pgen/turbulence.cpp
+index 9e753476..c7b3bc7d 100644
+--- a/src/pgen/turbulence.cpp
++++ b/src/pgen/turbulence.cpp
+@@ -443,6 +443,9 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
+     const auto b_config = pin->GetInteger("problem/turbulence", "b_config");
+ 
+     PARTHENON_REQUIRE_THROWS(b_config != 3, "Random B fields not implemented yet.")
++    PARTHENON_REQUIRE_THROWS(b_config >= 0 && b_config <= 4, "Unknown b_config.")
++    PARTHENON_REQUIRE_THROWS(b0 != 0.0, "Initial magnetic field is normalized to b0, "
++                                        "which must not be zero.")
+ 
+     if (b_config == 4) { // field loop
+       // the origin of the initial loop

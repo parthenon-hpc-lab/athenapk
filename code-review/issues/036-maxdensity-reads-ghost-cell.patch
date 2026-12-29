@@ -1,0 +1,13 @@
+diff --git a/src/refinement/other.cpp b/src/refinement/other.cpp
+index 48744888..3fc80a63 100644
+--- a/src/refinement/other.cpp
++++ b/src/refinement/other.cpp
+@@ -29,7 +29,7 @@ parthenon::AmrTag MaxDensity(MeshBlockData<Real> *rc) {
+ 
+   Real maxrho = 0.0;
+   pmb->par_reduce(
+-      "overdens check refinement", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e + 1,
++      "overdens check refinement", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+       KOKKOS_LAMBDA(const int k, const int j, const int i, Real &lmaxrho) {
+         lmaxrho = std::max(lmaxrho, w(IDN, k, j, i));
+       },

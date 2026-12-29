@@ -1,0 +1,26 @@
+diff --git a/src/pgen/blast.cpp b/src/pgen/blast.cpp
+index 4d50067e..cd807096 100644
+--- a/src/pgen/blast.cpp
++++ b/src/pgen/blast.cpp
+@@ -159,12 +159,15 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+         Real rad = std::sqrt(SQR(x - x0) + SQR(y - y0) + SQR(z - z0));
+ 
+         if (use_input_image) {
+-          auto x_idx = std::distance(
+-              image_x.begin(),
+-              std::upper_bound(image_x.begin(), image_x.end(), coords.Xc<1>(i)));
+-          auto y_idx = std::distance(
+-              image_y.begin(),
+-              std::upper_bound(image_y.begin(), image_y.end(), coords.Xc<2>(j)));
++          // image_{x,y} hold the (uniformly spaced) pixel centers
++          auto pixel = [](const std::vector<Real> &centers, const Real pos) {
++            const int n = static_cast<int>(centers.size());
++            const Real size = n > 1 ? centers[1] - centers[0] : 1.0;
++            const int idx = static_cast<int>(std::floor((pos - centers[0]) / size + 0.5));
++            return std::clamp(idx, 0, n - 1);
++          };
++          const int x_idx = pixel(image_x, coords.Xc<1>(i));
++          const int y_idx = pixel(image_y, coords.Xc<2>(j));
+ 
+           if (image_data(y_idx, x_idx) != 0) {
+             den = drat * da;

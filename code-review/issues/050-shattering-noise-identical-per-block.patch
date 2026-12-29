@@ -1,0 +1,14 @@
+diff --git a/src/pgen/shattering.cpp b/src/pgen/shattering.cpp
+index 4aa44f1f..cd2689bd 100644
+--- a/src/pgen/shattering.cpp
++++ b/src/pgen/shattering.cpp
+@@ -209,7 +209,8 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
+   const Real pos[4][3] = {
+       {0.5, 0.5, 0.5}, {0.45, 0.5, 0.55}, {0.5, 0.47, 0.42}, {0.53, 0.56, 0.5}};
+   std::mt19937 rng;
+-  rng.seed(21029);
++  // Use a different (but independent of the domain decomposition) sequence on each block
++  rng.seed(21029 + pmb->gid);
+   const auto mean = 1.0;
+   const auto stddev = 0.01;
+   std::normal_distribution<> dist(mean, stddev);

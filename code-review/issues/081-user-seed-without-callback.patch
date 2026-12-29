@@ -1,0 +1,14 @@
+diff --git a/src/particles/tracers/tracers.cpp b/src/particles/tracers/tracers.cpp
+index 8b6ee2fd..b4f1634e 100644
+--- a/src/particles/tracers/tracers.cpp
++++ b/src/particles/tracers/tracers.cpp
+@@ -667,6 +667,9 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+     tracers_pkg->UpdateParam<bool>("initial_seed_done", true);
+     return;
+   } else if (seed_method == "user") {
++    PARTHENON_REQUIRE_THROWS(ProblemSeedInitialTracers != nullptr,
++                             "tracers/initial_seed_method=user requires a problem "
++                             "generator that sets ProblemSeedInitialTracers.");
+     ProblemSeedInitialTracers(pmesh, pin, tm);
+     tracers_pkg->UpdateParam<bool>("initial_seed_done", true);
+   } else if (seed_method == "random_per_block") {

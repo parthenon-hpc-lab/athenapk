@@ -1,0 +1,13 @@
+diff --git a/src/pgen/cloud.cpp b/src/pgen/cloud.cpp
+index 8cfee805..72f3a563 100644
+--- a/src/pgen/cloud.cpp
++++ b/src/pgen/cloud.cpp
+@@ -261,7 +261,7 @@ parthenon::AmrTag ProblemCheckRefinementBlock(MeshBlockData<Real> *mbd) {
+ 
+   Real maxscalar = 0.0;
+   pmb->par_reduce(
+-      "cloud refinement", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e + 1,
++      "cloud refinement", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+       KOKKOS_LAMBDA(const int k, const int j, const int i, Real &lmaxscalar) {
+         // scalar is first variable after hydro vars
+         lmaxscalar = std::max(lmaxscalar, w(nhydro, k, j, i));

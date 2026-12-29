@@ -1,0 +1,53 @@
+diff --git a/src/pgen/cloud.cpp b/src/pgen/cloud.cpp
+index 8cfee805..f544eb27 100644
+--- a/src/pgen/cloud.cpp
++++ b/src/pgen/cloud.cpp
+@@ -117,11 +117,15 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+     Real tlim_orig = pin->GetReal("parthenon/time", "tlim");
+     Real tlim_rescaled = tlim_orig * t_cc;
+     // rescale sim time limit
++    // Parameters are removed first because ParameterInput writes the original string from
++    // the input file to restart files for parameters that are only updated.
++    pin->RemoveParameter("parthenon/time", "tlim");
+     pin->SetReal("parthenon/time", "tlim", tlim_rescaled);
+     // rescale dt of each output block
+     auto blocks = pin->GetBlockNamesWithPrefix("parthenon/output");
+     for (const auto &block_name : blocks) {
+       auto dt = pin->GetReal(block_name, "dt");
++      pin->RemoveParameter(block_name, "dt");
+       pin->SetReal(block_name, "dt", dt * t_cc);
+     }
+ 
+@@ -131,6 +135,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+         << "## Simulation will now run for " << tlim_rescaled
+         << " [code_time] corresponding to " << tlim_orig << " [t_cc]." << std::endl;
+     // Now disable rescaling of times so that this is done only once and not for restarts
++    pin->RemoveParameter("problem/cloud", "rescale_code_time_to_tcc");
+     pin->SetBoolean("problem/cloud", "rescale_code_time_to_tcc", false);
+   }
+   if (parthenon::Globals::my_rank == 0) {
+diff --git a/src/pgen/shattering.cpp b/src/pgen/shattering.cpp
+index 4aa44f1f..a2b70dfe 100644
+--- a/src/pgen/shattering.cpp
++++ b/src/pgen/shattering.cpp
+@@ -161,15 +161,20 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+     }
+     Real tlim_orig = pin->GetReal("parthenon/time", "tlim");
+     // rescale sim time limit
++    // Parameters are removed first because ParameterInput writes the original string from
++    // the input file to restart files for parameters that are only updated.
++    pin->RemoveParameter("parthenon/time", "tlim");
+     pin->SetReal("parthenon/time", "tlim", tlim_orig * tlim);
+     // rescale dt of each output block
+     auto blocks = pin->GetBlockNamesWithPrefix("parthenon/output");
+     for (const auto &block_name : blocks) {
+       auto dt = pin->GetReal(block_name, "dt");
++      pin->RemoveParameter(block_name, "dt");
+       pin->SetReal(block_name, "dt", dt * tlim);
+     }
+ 
+     // Now disable rescaling of times so that this is done only once and not for restarts
++    pin->RemoveParameter("problem/shattering", "reset_times");
+     pin->SetBoolean("problem/shattering", "reset_times", false);
+   }
+ 

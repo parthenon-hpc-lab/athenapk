@@ -1,0 +1,14 @@
+diff --git a/src/pgen/turbulence.cpp b/src/pgen/turbulence.cpp
+index 9e753476..d6d7d86b 100644
+--- a/src/pgen/turbulence.cpp
++++ b/src/pgen/turbulence.cpp
+@@ -621,6 +621,9 @@ void Perturb(MeshData<Real> *md, const Real dt) {
+       pmb->pmy_mesh->mesh_size.xmax(X2DIR) - pmb->pmy_mesh->mesh_size.xmin(X2DIR);
+   const auto Lz =
+       pmb->pmy_mesh->mesh_size.xmax(X3DIR) - pmb->pmy_mesh->mesh_size.xmin(X3DIR);
++  PARTHENON_REQUIRE_THROWS(sums[0] > 0.0,
++                           "No power in forcing field. Check that kpeak is set and that "
++                           "there are modes with 0 < k < sqrt(2) * kpeak.");
+   const auto accel_rms = hydro_pkg->Param<Real>("turbulence/accel_rms");
+   auto norm = accel_rms / std::sqrt(sums[0] / (Lx * Ly * Lz));
+ 

@@ -1,0 +1,13 @@
+diff --git a/src/pgen/cluster/magnetic_tower.cpp b/src/pgen/cluster/magnetic_tower.cpp
+index a2be10f3..f77bdc77 100644
+--- a/src/pgen/cluster/magnetic_tower.cpp
++++ b/src/pgen/cluster/magnetic_tower.cpp
+@@ -245,7 +245,7 @@ void MagneticTower::FixedFieldSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+ 
+   auto hydro_pkg = md->GetBlockData(0)->GetBlockPointer()->packages.Get("Hydro");
+ 
+-  if (fixed_field_rate_ != 0) {
++  if (fixed_field_rate_ != 0 || fixed_mass_rate_ != 0) {
+     AddSrcTerm(fixed_field_rate_ * beta_dt, fixed_mass_rate_ * beta_dt, md, tm);
+   }
+ }

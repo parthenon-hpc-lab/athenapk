@@ -1,0 +1,13 @@
+diff --git a/src/pgen/cluster/hydrostatic_equilibrium_sphere.cpp b/src/pgen/cluster/hydrostatic_equilibrium_sphere.cpp
+index b4e677e1..f6b612e6 100644
+--- a/src/pgen/cluster/hydrostatic_equilibrium_sphere.cpp
++++ b/src/pgen/cluster/hydrostatic_equilibrium_sphere.cpp
+@@ -52,7 +52,7 @@ HydrostaticEquilibriumSphere<GravitationalField, EntropyProfile>::
+   r_fix_ = pin->GetOrAddReal("problem/cluster/hydrostatic_equilibrium", "r_fix",
+                              1953.9724519818478 * units.kpc());
+   rho_fix_ = pin->GetOrAddReal("problem/cluster/hydrostatic_equilibrium", "rho_fix",
+-                               8.607065015897638e-30 * units.g() / pow(units.kpc(), 3));
++                               8.607065015897638e-30 * units.g_cm3());
+ 
+   r_sampling_ =
+       pin->GetOrAddReal("problem/cluster/hydrostatic_equilibrium", "r_sampling", 4.0);

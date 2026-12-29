@@ -1,0 +1,14 @@
+diff --git a/src/refinement/gradient.cpp b/src/refinement/gradient.cpp
+index ca82eb6a..405eaaff 100644
+--- a/src/refinement/gradient.cpp
++++ b/src/refinement/gradient.cpp
+@@ -63,6 +63,9 @@ AmrTag PressureGradient(MeshBlockData<Real> *rc) {
+ // refinement condition: check the maximum 2D velocity gradient
+ AmrTag VelocityGradient(MeshBlockData<Real> *rc) {
+   auto pmb = rc->GetBlockPointer();
++  PARTHENON_REQUIRE_THROWS(pmb->pmy_mesh->ndim > 1,
++                           "refinement/type = xyvelocity_gradient requires a 2D or 3D "
++                           "mesh.");
+   auto w = rc->Get("prim").data;
+ 
+   const auto threshold =

@@ -1,0 +1,22 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..5698e185 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -571,6 +571,8 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+       conduction = Conduction::isotropic;
+     } else if (conduction_str == "anisotropic") {
+       conduction = Conduction::anisotropic;
++      PARTHENON_REQUIRE_THROWS(fluid == Fluid::glmmhd,
++                               "Anisotropic conduction requires hydro/fluid = glmmhd.");
+     } else if (conduction_str != "none") {
+       PARTHENON_FAIL(
+           "Unknown conduction method. Options are: none, isotropic, anisotropic");
+@@ -679,6 +681,8 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+     auto resistivity_str = pin->GetOrAddString("diffusion", "resistivity", "none");
+     if (resistivity_str == "ohmic") {
+       resistivity = Resistivity::ohmic;
++      PARTHENON_REQUIRE_THROWS(fluid == Fluid::glmmhd,
++                               "Resistivity requires hydro/fluid = glmmhd.");
+     } else if (resistivity_str != "none") {
+       PARTHENON_FAIL("Unknown resistivity method. Options are: none, ohmic");
+     }

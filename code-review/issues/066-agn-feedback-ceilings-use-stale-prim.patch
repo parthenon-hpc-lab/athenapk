@@ -1,0 +1,19 @@
+diff --git a/src/pgen/cluster/agn_feedback.cpp b/src/pgen/cluster/agn_feedback.cpp
+index 6c8247ca..7baed9ea 100644
+--- a/src/pgen/cluster/agn_feedback.cpp
++++ b/src/pgen/cluster/agn_feedback.cpp
+@@ -373,10 +373,12 @@ void AGNFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+             if (enable_tracer) {
+               cons(nhydro, k, j, i) = 1.0 * cons(IDN, k, j, i);
+             }
+-
+-            eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+           }
+ 
++          // Update prim (used by the following ceilings) as cons already contains the
++          // flux divergence and thermal feedback
++          eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
++
+           // Apply velocity ceiling
+           const Real v2 =
+               SQR(prim(IV1, k, j, i)) + SQR(prim(IV2, k, j, i)) + SQR(prim(IV3, k, j, i));

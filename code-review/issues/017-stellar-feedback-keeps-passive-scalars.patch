@@ -1,0 +1,15 @@
+diff --git a/src/pgen/cluster/stellar_feedback.cpp b/src/pgen/cluster/stellar_feedback.cpp
+index c2891cbb..dce7ebe5 100644
+--- a/src/pgen/cluster/stellar_feedback.cpp
++++ b/src/pgen/cluster/stellar_feedback.cpp
+@@ -158,6 +158,10 @@ void StellarFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+         // First remove density at fixed temperature
+         AddDensityToConsAtFixedVelTemp(cell_delta_rho, cons, prim, eos.GetGamma(), k, j,
+                                        i);
++        // and passive scalars at fixed concentration
++        for (int n = nhydro; n < nhydro + nscalars; ++n) {
++          cons(n, k, j, i) += cell_delta_rho * prim(n, k, j, i);
++        }
+         //  Then add thermal energy
+         const auto cell_delta_energy_density = -mass_to_energy * cell_delta_rho;
+         PARTHENON_REQUIRE(

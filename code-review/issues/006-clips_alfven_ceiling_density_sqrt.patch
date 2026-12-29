@@ -1,0 +1,13 @@
+diff --git a/src/pgen/cluster/cluster_clips.cpp b/src/pgen/cluster/cluster_clips.cpp
+index 2a3c34b5..73d42d52 100644
+--- a/src/pgen/cluster/cluster_clips.cpp
++++ b/src/pgen/cluster/cluster_clips.cpp
+@@ -134,7 +134,7 @@ void ApplyClusterClips(MeshData<Real> *md, const parthenon::SimTime & /*tm*/,
+ 
+               if (va2 > vAceil2) {
+                 // Increase the density to match the alfven velocity ceiling
+-                const Real rho_new = std::sqrt(B2 / vAceil2);
++                const Real rho_new = B2 / vAceil2;
+                 added_vAceil_mass_team += (rho_new - rho) * coords.CellVolume(k, j, i);
+                 cons(IDN, k, j, i) = rho_new;
+                 prim(IDN, k, j, i) = rho_new;

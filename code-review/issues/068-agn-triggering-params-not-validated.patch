@@ -1,0 +1,21 @@
+diff --git a/src/pgen/cluster/agn_triggering.cpp b/src/pgen/cluster/agn_triggering.cpp
+index c57b405f..35a79f03 100644
+--- a/src/pgen/cluster/agn_triggering.cpp
++++ b/src/pgen/cluster/agn_triggering.cpp
+@@ -78,6 +78,16 @@ AGNTriggering::AGNTriggering(parthenon::ParameterInput *pin,
+ 
+   mean_molecular_mass_ = mu * units.atomic_mass_unit();
+ 
++  PARTHENON_REQUIRE_THROWS(triggering_mode_ == AGNTriggeringMode::NONE ||
++                               accretion_radius_ > 0.0,
++                           "AGN triggering requires a positive accretion_radius.");
++  PARTHENON_REQUIRE_THROWS(triggering_mode_ != AGNTriggeringMode::COLD_GAS ||
++                               cold_t_acc_ > 0.0,
++                           "COLD_GAS triggering requires a positive cold_t_acc.");
++  PARTHENON_REQUIRE_THROWS(triggering_mode_ != AGNTriggeringMode::BOOTH_SCHAYE ||
++                               bondi_n0_ > 0.0,
++                           "BOOTH_SCHAYE triggering requires a positive bondi_n0.");
++
+   if (triggering_mode_ == AGNTriggeringMode::NONE) {
+     hydro_pkg->AddParam<bool>("agn_triggering_reduce_accretion_rate", false);
+   } else {

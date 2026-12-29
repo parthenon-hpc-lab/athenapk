@@ -1,0 +1,65 @@
+diff --git a/src/pgen/turbulence.cpp b/src/pgen/turbulence.cpp
+index 9e753476..0970952f 100644
+--- a/src/pgen/turbulence.cpp
++++ b/src/pgen/turbulence.cpp
+@@ -196,31 +196,35 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
+     // Need to extract mutable object from Params here as the original few_modes_ft above
+     // and the one in Params are different instances
+     auto *pfew_modes_ft = pkg->MutableParam<FewModesFT>("turbulence/few_modes_ft");
++    // The parameters are removed from pin after reading them. Otherwise, pin (and thus
++    // subsequent restart files) would keep the original string from the current restart
++    // file rather than the state set in UserWorkBeforeOutput().
++    const std::string block = "problem/turbulence";
+     // Restore (common) acceleration field in spectral space
+     auto accel_hat = pfew_modes_ft->GetVarHat();
+     auto accel_hat_host = Kokkos::create_mirror_view(accel_hat);
+     for (int i = 0; i < 3; i++) {
+       for (int n = 0; n < num_modes; n++) {
+-        auto real =
+-            pin->GetReal("problem/turbulence", "accel_hat_" + std::to_string(i) + "_" +
+-                                                   std::to_string(n) + "_r");
+-        auto imag =
+-            pin->GetReal("problem/turbulence", "accel_hat_" + std::to_string(i) + "_" +
+-                                                   std::to_string(n) + "_i");
+-        accel_hat_host(i, n) = Complex(real, imag);
++        const auto name = "accel_hat_" + std::to_string(i) + "_" + std::to_string(n);
++        accel_hat_host(i, n) =
++            Complex(pin->GetReal(block, name + "_r"), pin->GetReal(block, name + "_i"));
++        pin->RemoveParameter(block, name + "_r");
++        pin->RemoveParameter(block, name + "_i");
+       }
+     }
+     Kokkos::deep_copy(accel_hat, accel_hat_host);
+ 
+     // Restore state of random number gen
+     {
+-      std::istringstream iss(pin->GetString("problem/turbulence", "state_rng"));
++      std::istringstream iss(pin->GetString(block, "state_rng"));
+       pfew_modes_ft->RestoreRNG(iss);
++      pin->RemoveParameter(block, "state_rng");
+     }
+     // Restore state of dist
+     {
+-      std::istringstream iss(pin->GetString("problem/turbulence", "state_dist"));
++      std::istringstream iss(pin->GetString(block, "state_dist"));
+       pfew_modes_ft->RestoreDist(iss);
++      pin->RemoveParameter(block, "state_dist");
+     }
+   }
+   // Parameters to rescale the simulation to a target Mach number at a given cycle,
+@@ -245,6 +249,7 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
+   pkg->AddParam<>("turbulence/rescale_once_on_restart", rescale_once_on_restart, true);
+   // reset restart logic in input file so that it's not parsed again upon second restart
+   if (rescale_once_on_restart) {
++    pin->RemoveParameter("problem/turbulence", "rescale_once_on_restart");
+     pin->SetBoolean("problem/turbulence", "rescale_once_on_restart", false);
+   }
+ 
+@@ -274,6 +279,7 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
+   pkg->AddParam<>("turbulence/inject_once_on_restart", inject_once_on_restart, true);
+   // reset restart logic in input file so that it's not parsed again upon second restart
+   if (inject_once_on_restart) {
++    pin->RemoveParameter("problem/turbulence", "inject_once_on_restart");
+     pin->SetBoolean("problem/turbulence", "inject_once_on_restart", false);
+   }
+ 

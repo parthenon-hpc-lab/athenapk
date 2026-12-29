@@ -1,0 +1,39 @@
+diff --git a/src/hydro/glmmhd/dedner_source.cpp b/src/hydro/glmmhd/dedner_source.cpp
+index a8bcc898..171defa8 100644
+--- a/src/hydro/glmmhd/dedner_source.cpp
++++ b/src/hydro/glmmhd/dedner_source.cpp
+@@ -31,10 +31,14 @@ void DednerSource(MeshData<Real> *md, const Real beta_dt) {
+   // Using an alpha based parameter here following Mignone & Tzeferacos 2010 (27)
+   const auto coeff = std::exp(-alpha * c_h * beta_dt / mindx);
+ 
++  int j_offset = 1;
+   int k_offset = 1;
+-  // In 2D, offset is 0 so that the second order x3-derivatives are zero
++  // In 1D/2D, offsets are 0 so that the second order x2/x3-derivatives are zero
+   // Should (untested) not introduce a performance penalty, as vals at k,j,i are
+   // in the cache line from x1 derivative.
++  if (cons_pack.GetNdim() < 2) {
++    j_offset = 0;
++  }
+   if (cons_pack.GetNdim() < 3) {
+     k_offset = 0;
+   }
+@@ -53,7 +57,7 @@ void DednerSource(MeshData<Real> *md, const Real beta_dt) {
+           const Real divB =
+               0.5 * ((prim(IB1, k, j, i + 1) - prim(IB1, k, j, i - 1)) /
+                          coords.Dxc<1>(k, j, i) +
+-                     (prim(IB2, k, j + 1, i) - prim(IB2, k, j - 1, i)) /
++                     (prim(IB2, k, j + j_offset, i) - prim(IB2, k, j - j_offset, i)) /
+                          coords.Dxc<2>(k, j, i) +
+                      (prim(IB3, k + k_offset, j, i) - prim(IB3, k - k_offset, j, i)) /
+                          coords.Dxc<3>(k, j, i));
+@@ -64,7 +68,8 @@ void DednerSource(MeshData<Real> *md, const Real beta_dt) {
+               0.5 * beta_dt *
+               (prim(IB1, k, j, i) * (prim(IPS, k, j, i + 1) - prim(IPS, k, j, i - 1)) /
+                    coords.Dxc<1>(k, j, i) +
+-               prim(IB2, k, j, i) * (prim(IPS, k, j + 1, i) - prim(IPS, k, j - 1, i)) /
++               prim(IB2, k, j, i) *
++                   (prim(IPS, k, j + j_offset, i) - prim(IPS, k, j - j_offset, i)) /
+                    coords.Dxc<2>(k, j, i) +
+                prim(IB3, k, j, i) *
+                    (prim(IPS, k + k_offset, j, i) - prim(IPS, k - k_offset, j, i)) /

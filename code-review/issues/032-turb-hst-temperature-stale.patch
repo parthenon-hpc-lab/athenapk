@@ -1,0 +1,29 @@
+diff --git a/src/pgen/turbulence.cpp b/src/pgen/turbulence.cpp
+index 9e753476..9fe2c946 100644
+--- a/src/pgen/turbulence.cpp
++++ b/src/pgen/turbulence.cpp
+@@ -58,10 +58,10 @@ Real TurbulenceHst(MeshData<Real> *md) {
+   const auto fluid = hydro_pkg->Param<Fluid>("fluid");
+ 
+   const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
+-  MeshBlockPack<VariablePack<Real>> temp_pack;
+-  if (hst_quan == HstQuan::temperature) {
+-    temp_pack = md->PackVariables(std::vector<std::string>{"temperature"});
+-  }
++  // Calculating temperature from prim as the "temperature" field is only updated prior to
++  // non-history outputs.
++  const auto mbar_over_kb =
++      (hst_quan == HstQuan::temperature) ? hydro_pkg->Param<Real>("mbar_over_kb") : 0.0;
+ 
+   IndexRange ib = md->GetBlockData(0)->GetBoundsI(IndexDomain::interior);
+   IndexRange jb = md->GetBlockData(0)->GetBoundsJ(IndexDomain::interior);
+@@ -77,7 +77,8 @@ Real TurbulenceHst(MeshData<Real> *md) {
+         const auto &prim = prim_pack(b);
+         const auto &coords = prim_pack.GetCoords(b);
+         if (hst_quan == HstQuan::temperature) {
+-          lsum += temp_pack(b, 0, k, j, i) * coords.CellVolume(k, j, i);
++          lsum += mbar_over_kb * prim(IPR, k, j, i) / prim(IDN, k, j, i) *
++                  coords.CellVolume(k, j, i);
+         }
+ 
+         const auto vel2 = (prim(IV1, k, j, i) * prim(IV1, k, j, i) +

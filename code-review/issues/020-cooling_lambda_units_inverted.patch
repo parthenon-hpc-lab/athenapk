@@ -1,0 +1,22 @@
+diff --git a/src/hydro/srcterms/tabular_cooling.cpp b/src/hydro/srcterms/tabular_cooling.cpp
+index 6cd77a09..531a9760 100644
+--- a/src/hydro/srcterms/tabular_cooling.cpp
++++ b/src/hydro/srcterms/tabular_cooling.cpp
+@@ -48,7 +48,7 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+   const Real lambda_units_cgs = pin->GetReal("cooling", "lambda_units_cgs");
+   // Convert erg cm^3/s to code units
+   const Real lambda_units =
+-      lambda_units_cgs / (units.erg() * pow(units.cm(), 3) / units.s());
++      lambda_units_cgs * (units.erg() * pow(units.cm(), 3) / units.s());
+ 
+   const auto integrator_str = pin->GetOrAddString("cooling", "integrator", "rk12");
+   if (integrator_str == "rk12") {
+@@ -131,7 +131,7 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+ 
+       // Add to growing list
+       log_temps.push_back(log_temp);
+-      log_lambdas.push_back(log_lambda - std::log10(lambda_units));
++      log_lambdas.push_back(log_lambda + std::log10(lambda_units));
+ 
+     } catch (const std::invalid_argument &ia) {
+       msg << "### FATAL ERROR in function [TabularCooling::TabularCooling]" << std::endl

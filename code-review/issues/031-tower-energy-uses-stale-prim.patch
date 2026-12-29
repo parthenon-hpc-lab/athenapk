@@ -1,0 +1,45 @@
+diff --git a/src/pgen/cluster/magnetic_tower.cpp b/src/pgen/cluster/magnetic_tower.cpp
+index a2be10f3..a7e75020 100644
+--- a/src/pgen/cluster/magnetic_tower.cpp
++++ b/src/pgen/cluster/magnetic_tower.cpp
+@@ -43,7 +43,6 @@ void MagneticTower::AddSrcTerm(parthenon::Real field_to_add, parthenon::Real mas
+   }
+ 
+   // Grab some necessary variables
+-  const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
+   const auto &cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
+   const auto &A_pack = md->PackVariables(std::vector<std::string>{"magnetic_tower_A"});
+ 
+@@ -102,7 +101,6 @@ void MagneticTower::AddSrcTerm(parthenon::Real field_to_add, parthenon::Real mas
+       parthenon::DevExecSpace(), 0, cons_pack.GetDim(5) - 1, kb.s, kb.e, jb.s, jb.e, ib.s,
+       ib.e, KOKKOS_LAMBDA(const int &b, const int &k, const int &j, const int &i) {
+         auto &cons = cons_pack(b);
+-        auto &prim = prim_pack(b);
+         auto &A = A_pack(b);
+         const auto &coords = cons_pack.GetCoords(b);
+ 
+@@ -117,17 +115,18 @@ void MagneticTower::AddSrcTerm(parthenon::Real field_to_add, parthenon::Real mas
+             (A(1, k, j, i + 1) - A(1, k, j, i - 1)) / coords.Dxc<1>(i) / 2.0 -
+             (A(0, k, j + 1, i) - A(0, k, j - 1, i)) / coords.Dxc<2>(j) / 2.0;
+ 
++        // Add the magnetic field energy given the existing field in cons (as prim is not
++        // necessarily in sync with cons at this point)
++        // dE_B = 1/2*( 2*dt*B_old*B_new + dt**2*B_new**2)
++        cons(IEN, k, j, i) += cons(IB1, k, j, i) * b_x + cons(IB2, k, j, i) * b_y +
++                              cons(IB3, k, j, i) * b_z +
++                              0.5 * (b_x * b_x + b_y * b_y + b_z * b_z);
++
+         // Add the magnetic field to the conserved variables
+         cons(IB1, k, j, i) += b_x;
+         cons(IB2, k, j, i) += b_y;
+         cons(IB3, k, j, i) += b_z;
+ 
+-        // Add the magnetic field energy given the existing field in prim
+-        // dE_B = 1/2*( 2*dt*B_old*B_new + dt**2*B_new**2)
+-        cons(IEN, k, j, i) += prim(IB1, k, j, i) * b_x + prim(IB2, k, j, i) * b_y +
+-                              prim(IB3, k, j, i) * b_z +
+-                              0.5 * (b_x * b_x + b_y * b_y + b_z * b_z);
+-
+         // Add density
+         const auto cell_delta_rho =
+             density_to_add > 0.0

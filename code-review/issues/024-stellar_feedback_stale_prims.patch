@@ -1,0 +1,14 @@
+diff --git a/src/pgen/cluster/stellar_feedback.cpp b/src/pgen/cluster/stellar_feedback.cpp
+index c2891cbb..0519e0a7 100644
+--- a/src/pgen/cluster/stellar_feedback.cpp
++++ b/src/pgen/cluster/stellar_feedback.cpp
+@@ -141,6 +141,9 @@ void StellarFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+           return;
+         }
+ 
++        // Primitives are not in sync with the updated conserved variables at this point
++        eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
++
+         auto number_density = prim(IDN, k, j, i) / mbar;
+         if (number_density < number_density_threshold) {
+           return;

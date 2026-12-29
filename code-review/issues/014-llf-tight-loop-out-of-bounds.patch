@@ -1,0 +1,17 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..e69baf60 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -1038,9 +1038,11 @@ TaskStatus CalculateFluxesTight(std::shared_ptr<MeshData<Real>> &md) {
+   const int ndim = pmb->pmy_mesh->ndim;
+   auto riemann = Riemann<fluid, RiemannSolver::llf>();
+   // loop bounds are chosen so that all active fluxes are calculated
++  const int ju = ndim >= 2 ? jb.e + 1 : jb.e;
++  const int ku = ndim >= 3 ? kb.e + 1 : kb.e;
+   parthenon::par_for(
+       DEFAULT_LOOP_PATTERN, "DC LLF fluxes", parthenon::DevExecSpace(), 0,
+-      cons_in.GetDim(5) - 1, kb.s, kb.e + 1, jb.s, jb.e + 1, ib.s, ib.e + 1,
++      cons_in.GetDim(5) - 1, kb.s, ku, jb.s, ju, ib.s, ib.e + 1,
+       KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
+         auto &cons = cons_in(b);
+         const auto &prim = prim_in(b);

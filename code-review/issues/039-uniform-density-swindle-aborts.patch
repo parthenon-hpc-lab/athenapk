@@ -1,0 +1,46 @@
+diff --git a/src/self_gravity/self_gravity_driver.cpp b/src/self_gravity/self_gravity_driver.cpp
+index faab8e93..3cde08b0 100644
+--- a/src/self_gravity/self_gravity_driver.cpp
++++ b/src/self_gravity/self_gravity_driver.cpp
+@@ -42,6 +42,15 @@ namespace {
+ 
+ using parthenon::solvers::SolverBase;
+ 
++TaskStatus SetPotentialToZero(Mesh *pmesh, const SolverBase &solver) {
++  using namespace parthenon;
++  for (const auto &partition : pmesh->GetDefaultBlockPartitions()) {
++    auto &md_phi = pmesh->mesh_data.Get(solver.GetSolutionContainerLabel(), partition);
++    solvers::utils::SetToZero<grav::phi>(md_phi);
++  }
++  return TaskStatus::complete;
++}
++
+ TaskStatus ClearPotential(Mesh *pmesh, const SolverBase &solver) {
+   using namespace parthenon;
+   // A zero squared norm can also result from underflow. Keep the guard against
+@@ -71,11 +80,7 @@ TaskStatus ClearPotential(Mesh *pmesh, const SolverBase &solver) {
+                            "Self-gravity Poisson RHS is nonzero but its squared norm "
+                            "is zero. Parthenon's BiCGSTAB requires a nonzero norm.");
+ 
+-  for (const auto &partition : pmesh->GetDefaultBlockPartitions()) {
+-    auto &md_phi = pmesh->mesh_data.Get(solver.GetSolutionContainerLabel(), partition);
+-    solvers::utils::SetToZero<grav::phi>(md_phi);
+-  }
+-  return TaskStatus::complete;
++  return SetPotentialToZero(pmesh, solver);
+ }
+ 
+ TaskStatus SolvePoisson(Mesh *pmesh, SolverBase &solver, Real rhs_norm_squared,
+@@ -84,6 +89,12 @@ TaskStatus SolvePoisson(Mesh *pmesh, SolverBase &solver, Real rhs_norm_squared,
+   PARTHENON_REQUIRE_THROWS(std::isfinite(rhs_norm_squared),
+                            "Self-gravity Poisson RHS has a non-finite squared norm.");
+   if (rhs_norm_squared == 0.0) return ClearPotential(pmesh, solver);
++  // The residual of phi = 0 is the source itself. If it meets the absolute tolerance,
++  // e.g. for the round-off left by subtracting the mean of a uniform density, phi = 0 is
++  // converged. BiCGSTAB always iterates at least once and breaks down on such a source.
++  if (std::sqrt(rhs_norm_squared / pmesh->GetTotalCells()) < abs_tol) {
++    return SetPotentialToZero(pmesh, solver);
++  }
+ 
+   TaskCollection solve_tasks;
+   const int num_partitions = pmesh->DefaultNumPartitions();

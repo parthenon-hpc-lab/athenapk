@@ -1,0 +1,17 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..8b9a0b8f 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -720,6 +720,12 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+       PARTHENON_FAIL("AthenaPK unknown integration method for diffusion processes. "
+                      "Options are: none, unsplit, rkl2");
+     }
++    PARTHENON_REQUIRE_THROWS(
++        diffint != DiffInt::none ||
++            (conduction == Conduction::none && viscosity == Viscosity::none &&
++             resistivity == Resistivity::none),
++        "Diffusive processes are enabled but would be ignored without an integrator. "
++        "Please set diffusion/integrator to either 'unsplit' or 'rkl2'.");
+     if (diffint != DiffInt::none) {
+       // As in Athena++ a cfl safety factor is also applied to the theoretical limit.
+       // By default it is equal to the hyperbolic cfl.

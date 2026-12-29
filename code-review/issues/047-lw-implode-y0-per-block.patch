@@ -1,0 +1,28 @@
+diff --git a/src/pgen/lw_implode.cpp b/src/pgen/lw_implode.cpp
+index 8c36814f..a1c9e716 100644
+--- a/src/pgen/lw_implode.cpp
++++ b/src/pgen/lw_implode.cpp
+@@ -46,18 +46,13 @@ void ProblemGenerator(MeshBlock *pmb, parthenon::ParameterInput *pin) {
+ 
+   // Following Athena++
+   // https://github.com/PrincetonUniversity/athena/blob/1591aab84ba7055e5b356a8f069695ea451af8a0/src/pgen/lw_implode.cpp#L43
+-  // to make sure the ICs are symmetric, set y0 to be in between cell centers
++  // to make sure the ICs are symmetric, set y0 to be in between cell centers.
++  // In contrast to Athena++, y0 is derived from the global mesh (and not from the cells
++  // of this block) so that the ICs do not depend on the meshblock decomposition.
+   const auto x2min = pin->GetReal("parthenon/mesh", "x2min");
+   const auto x2max = pin->GetReal("parthenon/mesh", "x2max");
+-  Real y0 = 0.5 * (x2max + x2min);
+-  for (int j = jb.s; j <= jb.e; j++) {
+-    if (coords.Xc<2>(j) > y0) {
+-      // TODO(felker): check this condition for multi-meshblock setups
+-      // further adjust y0 to be between cell center and lower x2 face
+-      y0 = coords.Xf<2>(j) + 0.5 * coords.Dxf<2>(j);
+-      break;
+-    }
+-  }
++  const bool x2_even = pin->GetInteger("parthenon/mesh", "nx2") % 2 == 0;
++  const Real y0 = 0.5 * (x2max + x2min) + (x2_even ? 0.5 : 1.0) * coords.Dxf<2>(jb.s);
+ 
+   pmb->par_for(
+       "Init lw_implode", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,

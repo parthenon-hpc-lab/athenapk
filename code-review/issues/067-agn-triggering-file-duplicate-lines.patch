@@ -1,0 +1,17 @@
+diff --git a/src/pgen/cluster/agn_triggering.cpp b/src/pgen/cluster/agn_triggering.cpp
+index c57b405f..0c3f652c 100644
+--- a/src/pgen/cluster/agn_triggering.cpp
++++ b/src/pgen/cluster/agn_triggering.cpp
+@@ -488,8 +488,10 @@ AGNTriggeringFinalizeTriggering(parthenon::MeshData<parthenon::Real> *md,
+   auto hydro_pkg = md->GetBlockData(0)->GetBlockPointer()->packages.Get("Hydro");
+   const auto &agn_triggering = hydro_pkg->Param<AGNTriggering>("agn_triggering");
+ 
+-  // Append quantities to file if applicable
+-  if (agn_triggering.write_to_file_ && parthenon::Globals::my_rank == 0) {
++  // Append quantities to file if applicable (only once per cycle even if there are
++  // multiple partitions on this rank)
++  if (agn_triggering.write_to_file_ && parthenon::Globals::my_rank == 0 &&
++      md->GetBlockData(0)->GetBlockPointer()->lid == 0) {
+     std::ofstream triggering_file;
+     triggering_file.open(agn_triggering.triggering_filename_, std::ofstream::app);
+ 

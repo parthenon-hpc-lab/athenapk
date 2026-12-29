@@ -1,0 +1,32 @@
+diff --git a/src/pgen/kh.cpp b/src/pgen/kh.cpp
+index 20400f35..ee9ebdd4 100644
+--- a/src/pgen/kh.cpp
++++ b/src/pgen/kh.cpp
+@@ -11,7 +11,7 @@
+ //! \brief Problem generator for KH instability.
+ //!
+ //! Sets up several different problems:
+-//!   - iprob=1: slip surface with random perturbations
++//!   - iprob=1: slip surface with random perturbations (not implemented)
+ //!   - iprob=2: tanh profile, with single-mode perturbation (Frank et al. 1996)
+ //!   - iprob=3: tanh profiles for v and d, SR test problem in Beckwith & Stone (2011)
+ //!   - iprob=4: tanh profiles for v and d, "Lecoanet" test
+@@ -62,7 +62,7 @@ void ProblemGenerator(Mesh * /*pmesh*/, ParameterInput *pin, MeshData<Real> *md)
+   const auto nhydro = hydro_pkg->Param<int>("nhydro");
+   const auto nscalars = hydro_pkg->Param<int>("nscalars");
+ 
+-  //--- iprob=1. This was the classic, unresolved K-H test.
++  //--- iprob=1. This was the classic, unresolved K-H test (not implemented).
+ 
+   //--- iprob=2. Uniform density medium moving at +/-vflow seperated by a single shear
+   // layer with tanh() profile at y=0 with a single mode perturbation, reflecting BCs at
+@@ -253,7 +253,8 @@ void ProblemGenerator(Mesh * /*pmesh*/, ParameterInput *pin, MeshData<Real> *md)
+               0.5 * (SQR(u(IM1, k, j, i)) + SQR(u(IM2, k, j, i))) / u(IDN, k, j, i);
+         });
+   } else {
+-    PARTHENON_FAIL("Unknow iprob for KHI pgen.")
++    PARTHENON_FAIL(
++        "Unknown problem/kh/iprob for KHI pgen. Supported values are 2, 3, 4, and 5.")
+   }
+ }
+ 

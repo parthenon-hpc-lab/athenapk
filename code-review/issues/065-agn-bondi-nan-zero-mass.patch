@@ -1,0 +1,16 @@
+diff --git a/src/pgen/cluster/agn_triggering.cpp b/src/pgen/cluster/agn_triggering.cpp
+index c57b405f..d740d4b6 100644
+--- a/src/pgen/cluster/agn_triggering.cpp
++++ b/src/pgen/cluster/agn_triggering.cpp
+@@ -331,6 +331,11 @@ AGNTriggering::GetAccretionRate(parthenon::StateDescriptor *hydro_pkg) const {
+     // Test the Bondi-like triggering methods
+     auto units = hydro_pkg->Param<Units>("units");
+     const Real total_mass = hydro_pkg->Param<Real>("agn_triggering_total_mass");
++    if (total_mass == 0) {
++      // No reduction done yet (e.g., for the initial history output) or no gas found
++      // within the accretion radius
++      return 0;
++    }
+     const Real mean_mass_weighted_density =
+         hydro_pkg->Param<Real>("agn_triggering_mass_weighted_density") / total_mass;
+     const Real mean_mass_weighted_velocity =

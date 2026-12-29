@@ -1,0 +1,41 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..9d6c6f34 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -525,9 +525,9 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+       pkg->AddParam<>("mu", mu);
+       pkg->AddParam<>("mu_e", mu_e);
+       pkg->AddParam<>("He_mass_fraction", He_mass_fraction);
+-      pkg->AddParam<>("mbar", mu * units.atomic_mass_unit());
+       // Following convention in the astro community, we're using mh as unit for the mean
+       // molecular weight
++      pkg->AddParam<>("mbar", mu * units.mh());
+       pkg->AddParam<>("mbar_over_kb", mu * units.mh() / units.k_boltzmann());
+     }
+ 
+diff --git a/src/pgen/cluster/agn_triggering.cpp b/src/pgen/cluster/agn_triggering.cpp
+index c57b405f..720c30ab 100644
+--- a/src/pgen/cluster/agn_triggering.cpp
++++ b/src/pgen/cluster/agn_triggering.cpp
+@@ -76,7 +76,7 @@ AGNTriggering::AGNTriggering(parthenon::ParameterInput *pin,
+   const parthenon::Real mu =
+       1 / (He_mass_fraction * 3. / 4. + (1 - He_mass_fraction) * 2);
+ 
+-  mean_molecular_mass_ = mu * units.atomic_mass_unit();
++  mean_molecular_mass_ = mu * units.mh();
+ 
+   if (triggering_mode_ == AGNTriggeringMode::NONE) {
+     hydro_pkg->AddParam<bool>("agn_triggering_reduce_accretion_rate", false);
+diff --git a/tst/regression/test_suites/cluster_agn_triggering/cluster_agn_triggering.py b/tst/regression/test_suites/cluster_agn_triggering/cluster_agn_triggering.py
+index 1c9cabd6..d0ec2125 100644
+--- a/tst/regression/test_suites/cluster_agn_triggering/cluster_agn_triggering.py
++++ b/tst/regression/test_suites/cluster_agn_triggering/cluster_agn_triggering.py
+@@ -49,7 +49,7 @@ class TestCase(utils.test_case.TestCaseAbs):
+         # Setup constants
+         self.k_b = unyt.kb_cgs
+         self.G = unyt.G_cgs
+-        self.m_u = unyt.amu
++        self.m_u = 1.007947 * unyt.amu  # hydrogen mass as used in AthenaPK
+ 
+         self.adiabatic_index = 5.0 / 3.0
+         self.He_mass_fraction = 0.25

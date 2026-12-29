@@ -1,0 +1,23 @@
+diff --git a/src/pgen/cluster/cluster_clips.cpp b/src/pgen/cluster/cluster_clips.cpp
+index 2a3c34b5..f44bb84a 100644
+--- a/src/pgen/cluster/cluster_clips.cpp
++++ b/src/pgen/cluster/cluster_clips.cpp
+@@ -98,7 +98,8 @@ void ApplyClusterClips(MeshData<Real> *md, const parthenon::SimTime & /*tm*/,
+               if (rho < dfloor) {
+                 added_dfloor_mass_team += (dfloor - rho) * coords.CellVolume(k, j, i);
+                 cons(IDN, k, j, i) = dfloor;
+-                prim(IDN, k, j, i) = dfloor;
++                // Momentum and total energy are unchanged so velocity and pressure change
++                eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+               }
+             }
+ 
+@@ -137,7 +138,7 @@ void ApplyClusterClips(MeshData<Real> *md, const parthenon::SimTime & /*tm*/,
+                 const Real rho_new = std::sqrt(B2 / vAceil2);
+                 added_vAceil_mass_team += (rho_new - rho) * coords.CellVolume(k, j, i);
+                 cons(IDN, k, j, i) = rho_new;
+-                prim(IDN, k, j, i) = rho_new;
++                eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+               }
+             }
+ 

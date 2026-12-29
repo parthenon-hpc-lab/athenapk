@@ -1,0 +1,20 @@
+diff --git a/src/hydro/srcterms/tabular_cooling.cpp b/src/hydro/srcterms/tabular_cooling.cpp
+index 6cd77a09..c0121f55 100644
+--- a/src/hydro/srcterms/tabular_cooling.cpp
++++ b/src/hydro/srcterms/tabular_cooling.cpp
+@@ -244,8 +244,13 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+       host_townsend_alpha_k(i) =
+           (std::log10(host_lambdas(i + 1)) - std::log10(host_lambdas(i))) /
+           (log_temps[i + 1] - log_temps[i]);
+-      PARTHENON_REQUIRE(host_townsend_alpha_k(i) != 1.0,
+-                        "Need to implement special case for Townsend piecewise fits.");
++      // The expressions for the TEF are singular for alpha_k = 1 and dominated by
++      // roundoff close to it. Slightly shifting alpha_k keeps both the roundoff and the
++      // change of the cooling rate (within a bin) negligible.
++      const Real min_alpha_k_m1 = std::sqrt(std::numeric_limits<Real>::epsilon());
++      if (std::abs(host_townsend_alpha_k(i) - 1.0) < min_alpha_k_m1) {
++        host_townsend_alpha_k(i) = 1.0 + min_alpha_k_m1;
++      }
+     }
+ 
+     // Calculate TEF (temporal evolution functions Y_k recursively), (Eq. A6)

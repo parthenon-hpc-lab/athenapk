@@ -1,0 +1,14 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..df099233 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -269,7 +269,8 @@ TaskStatus AddSplitSourcesFirstOrder(MeshData<Real> *md, const SimTime &tm) {
+ 
+ TaskStatus AddSplitSourcesStrang(MeshData<Real> *md, const SimTime &tm) {
+   if (ProblemSourceStrangSplit != nullptr) {
+-    ProblemSourceStrangSplit(md, tm, tm.dt);
++    // Called once before and once after the main integration, i.e., dt/2 each
++    ProblemSourceStrangSplit(md, tm, 0.5 * tm.dt);
+   }
+   return TaskStatus::complete;
+ }

@@ -1,0 +1,13 @@
+diff --git a/src/pgen/cluster.cpp b/src/pgen/cluster.cpp
+index 2fc7a65d..617d9a03 100644
+--- a/src/pgen/cluster.cpp
++++ b/src/pgen/cluster.cpp
+@@ -181,7 +181,7 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *hyd
+ 
+   // Include gravity as a source term during evolution
+   const bool gravity_srcterm =
+-      pin->GetBoolean("problem/cluster/gravity", "gravity_srcterm");
++      pin->GetOrAddBoolean("problem/cluster/gravity", "gravity_srcterm", true);
+   hydro_pkg->AddParam<>("gravity_srcterm", gravity_srcterm);
+ 
+   /************************************************************

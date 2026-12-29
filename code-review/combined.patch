@@ -1,0 +1,2657 @@
+diff --git a/docs/cluster.md b/docs/cluster.md
+index a3f8a032..4fb99c22 100644
+--- a/docs/cluster.md
++++ b/docs/cluster.md
+@@ -207,12 +207,12 @@ and is used as input for AGN feedback power.
+ 
+ The triggering prescriptions currently implemented are "boosted Bondi
+ accretion" ([Bondi 1952](https://doi.org/10.1093/mnras/112.2.195), [Meece
+-2017](https://doi.org/10.3847/1538-4357/aa6fb1)), "Bondi-Schaye accretion" ([Bondi and
++2017](https://doi.org/10.3847/1538-4357/aa6fb1)), "Booth-Schaye accretion" ([Booth and
+ Schaye 2009](https://doi.org/10.1111/j.1365-2966.2009.15043.x)),  and "cold gas"
+ ([Meece 2017](https://doi.org/10.3847/1538-4357/aa6fb1)). These modes can be chosen via
+ ```
+ <problem/cluster/agn_triggering>
+-triggering_mode = COLD_GAS # or NONE, BOOSTED_BONDI, BONDI_SCHAYE
++triggering_mode = COLD_GAS # or NONE, BOOSTED_BONDI, BOOTH_SCHAYE
+ ```
+ where `triggering_mode=NONE` will disable AGN triggering. 
+ 
+@@ -235,7 +235,7 @@ m_smbh = 1.0e-06 # in code_mass
+ accretion_radius = 0.001 # in code_length
+ bondi_alpha= 100.0 # unitless
+ ```
+-With `BONDI_SCHAYE` accretion, the $\alpha$ used for `BOOSTED_BONDI` accretion is modified to depend on the number density following:
++With `BOOTH_SCHAYE` accretion, the $\alpha$ used for `BOOSTED_BONDI` accretion is modified to depend on the number density following:
+ 
+ $$
+ \alpha =
+@@ -252,16 +252,15 @@ bondi_n0= 2.9379989445851786e+72 # in 1/code_length**3
+ bondi_beta= 2.0 # unitless
+ ```
+ 
+-With both `BOOSTED_BONDI` and `BONDI_SCHAYE` accretion, mass is removed from each
++With both `BOOSTED_BONDI` and `BOOTH_SCHAYE` accretion, mass is removed from each
+ cell within the accretion zone at a mass weighted rate. E.g. the mass in each
+ cell within the accretion region changes by
+ ```
+ new_cell_mass = cell_mass - cell_mass/total_mass*mdot*dt;
+ ```
+ where `total_mass` is the total mass within the accretion zone.  The accreted
+-mass is removed from the gas which momentum density and energy density
+-unchanged. Thus velocities and temperatures will increase where mass is
+-removed.
++mass is removed from the gas at fixed velocity and temperature, i.e., the
++momentum density and energy density are reduced proportionally.
+ 
+ 
+ With `COLD_GAS` accretion, the accretion rate becomes the total mass within the accretion zone equal to or
+@@ -278,7 +277,7 @@ timescale. E.g. for each cell in the accretion zone with cold gas
+ new_cell_mass = cell_mass - cell_mass/cold_t_acc*dt;
+ ```
+ As with the Bondi-like accretion prescriptions, this mass is removed such that
+-the momentum and energy densities are unchanged.
++the velocity and temperature are unchanged.
+ 
+ 
+ ## AGN Feedback
+@@ -316,7 +315,7 @@ Thermal feedback is deposited at a flat power density within a sphere of defined
+ thermal_radius = 0.0005
+ ```
+ Mass is also injected into the sphere at a flat density rate with the existing
+-velocity and temperature to match the accreted mass proportioned to thermal
++velocity (but no additional thermal energy) to match the accreted mass proportioned to thermal
+ feedback, e.g.
+ ```
+ thermal_injected_mass = mdot * (1 - efficiency) * normalized_thermal_fraction;
+@@ -383,7 +382,7 @@ kinetic_injected_mass = mdot * (1 - efficiency) * normalized_kinetic_fraction;
+ In each cell the added density, momentum, and energy are
+ ```
+ kinetic_injected_density = kinetic_injected_mass/(2*kinetic_jet_thickness*pi*kinetic_jet_radius**2)
+-kinetic_injected_momentum_density = kinetc_injected_density*kinetic_jet_velocity**2
++kinetic_injected_momentum_density = kinetic_injected_density*kinetic_jet_velocity
+ kinetic_injected_energy_density = mdot*efficiency*normalized_kinetic_fraction/(2*kinetic_jet_thickness*pi*kinetic_jet_radius**2
+ ```
+ Note that this only guarentees a fixed change in momentum density and total
+@@ -467,7 +466,7 @@ $$
+ where $\dot{\rho}_B$ is set to
+ 
+ $$
+-\dot{\rho}_B = \frac{3 \pi}{2} \frac{\dot{M} \left ( 1 - \epsilon \right ) f\_\mathrm{magnetic}}{\ell^3}
++\dot{\rho}_B = \frac{\dot{M} \left ( 1 - \epsilon \right ) f\_\mathrm{magnetic}}{\pi^{3/2} \ell^3}
+ $$
+ 
+ so that the total mass injected matches the accreted mass propotioned to magnetic feedback.
+diff --git a/docs/input.md b/docs/input.md
+index 9a1e755e..122908b0 100644
+--- a/docs/input.md
++++ b/docs/input.md
+@@ -49,7 +49,7 @@ Parameter: `reconstruction` (string)
+ - `weno3` : WENO3 (third order)
+ - `wenoz` : WENO-Z (third order but more accurate than WENO3)
+ 
+-Note, `ppm` and `wenoz` need at least three ghost zones (`parthenon/mesh/num_ghost`).
++Note, `ppm` and `wenoz` need at least three ghost zones (`parthenon/mesh/nghost`).
+ 
+ #### Floors
+ 
+@@ -550,10 +550,10 @@ Three seeding methods are supported:
+ 
+ - **`random_per_block`**
+   - Seeds particles randomly in each mesh block.
+-  - **Note**: the random number generator seed uses the unique block id. Therefore, simulations with the mesh decomposition (mesh and meshblock sizes) are identical independent of the number of MPI ranks used, but if the meshblock size is changed for given mesh (and thus the total number of blocks) the initial state will be different.
++  - **Note**: the random positions are keyed on the tracer ID, which depends on the unique block id. Therefore, simulations with the mesh decomposition (mesh and meshblock sizes) are identical independent of the number of MPI ranks used, but if the meshblock size is changed for given mesh (and thus the total number of blocks) the initial state will be different.
+   - Controlled by:
+     - `SWARM_NAME_initial_num_tracers_per_cell`
+-    - Optional: `SWARM_NAME_initial_rng_seed`, used as seed in addition to the block id. A global `initial_rng_seed` sets the default for all populations, and each population with its own `SWARM_NAME_initial_rng_seed` overrides it. It defaults to 0 otherwise.
++    - Optional: `SWARM_NAME_initial_rng_seed`, used as seed in addition to the tracer ID. A global `initial_rng_seed` sets the default for all populations, and each population with its own `SWARM_NAME_initial_rng_seed` overrides it. It defaults to 0 otherwise.
+ 
+ - **`user`**
+   - Uses the `ProblemSeedInitialTracers` callback to seed particles manually.
+diff --git a/docs/user_pgen.md b/docs/user_pgen.md
+index 6523c952..4bb50faf 100644
+--- a/docs/user_pgen.md
++++ b/docs/user_pgen.md
+@@ -78,7 +78,7 @@ of the particular stage), see, for example, the `DednerSource` function in
+ 
+ Users can enroll a custom source function
+ ```c++
+-void MyUnsplitSource(MeshData<Real> *md, const Real beta_dt);
++void MyUnsplitSource(MeshData<Real> *md, const parthenon::SimTime &tm, const Real beta_dt);
+ ```
+ by implementing a function with that signature and assigning it to the
+ `Hydro::ProblemSourceUnsplit` callback (currently in `main.cpp`).
+@@ -91,10 +91,9 @@ If for special circumstances sources need to be added in a fully operator split
+ i.e., the source function is only called *after* the full hydro (or MHD) integration,
+ a custom function
+ ```c++
+-void MyFirstOrderSource(MeshData<Real> *md, const parthenon::SimTime &tm);
++void MyFirstOrderSource(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt);
+ ```
+ can be enrolled to the `Hydro::ProblemSourceFirstOrder` callback (currently in `main.cpp`).
+-The current `dt` can be accessed through `tm.dt`.
+ 
+ Note, as the name suggests, this method is only first order accurate (while there
+ is no requirement to call the function `MyFirstOrderSource`).
+@@ -112,7 +111,7 @@ are currently not updated after calling a source function).
+ 
+ Users can enroll a custom source function
+ ```c++
+-void MyStrangSplitSource(MeshData<Real> *md, const Real beta_dt);
++void MyStrangSplitSource(MeshData<Real> *md, const parthenon::SimTime &tm, const Real dt);
+ ```
+ by implementing a function with that signature and assigning it to the
+ `Hydro::ProblemSourceStrangSplit` callback (currently in `main.cpp`).
+@@ -131,8 +130,8 @@ Real ProblemEstimateTimestep(MeshData<Real> *md);
+ 
+ The return value is expected to be the minimum value over all blocks in the
+ contained in the `MeshData` container, cf., the hydro/mhd `EstimateTimestep` function.
+-Note, that the hyperbolic CFL value is currently applied after the function call, i.e.,
+-it is also applied to the problem specific function.
++Note, that the hyperbolic CFL value is not applied to the return value, i.e., any
++required safety factor needs to be included in the problem specific function.
+ 
+ ### Additional initialization on startup (adding variables/fields, custom history output, ...)
+ 
+diff --git a/inputs/cluster/cluster.in b/inputs/cluster/cluster.in
+index 62d15ac1..4a203bc1 100644
+--- a/inputs/cluster/cluster.in
++++ b/inputs/cluster/cluster.in
+@@ -160,8 +160,8 @@ bondi_beta= 2.0
+ bondi_n0= 2.9379989445851786e+72
+ 
+ <problem/cluster/precessing_jet>
+-jet_phi= 0.15
+-jet_theta_dot= 628.3185307179587
++jet_theta= 0.15
++jet_phi_dot= 628.3185307179587
+ 
+ <problem/cluster/agn_feedback>
+ efficiency = 0.001
+diff --git a/inputs/cluster/hydro_agn_feedback.in b/inputs/cluster/hydro_agn_feedback.in
+index a909819a..ff40743d 100644
+--- a/inputs/cluster/hydro_agn_feedback.in
++++ b/inputs/cluster/hydro_agn_feedback.in
+@@ -105,7 +105,7 @@ jet_theta = 0.4
+ fixed_power = 1.65998282e-04
+ efficiency = 1e-3
+ 
+-magnetic_fraction = = 0.0
++magnetic_fraction = 0.0
+ thermal_fraction = 0.5
+ kinetic_fraction = 0.5
+ 
+diff --git a/inputs/cluster/my_cluster.input b/inputs/cluster/my_cluster.input
+index bbf8e1e4..b9c3def8 100644
+--- a/inputs/cluster/my_cluster.input
++++ b/inputs/cluster/my_cluster.input
+@@ -90,7 +90,7 @@ code_time_cgs   = 3.15576e+16
+ 
+ <cooling>
+ enable_cooling   = tabular
+-table_filename   = updated_schure.cooling
++table_filename   = schure.cooling_1.0Z
+ log_temp_col     = 0 # Column to read temperature in cooling table
+ log_lambda_col   = 1 # Column to read lambda in cooling table
+ lambda_units_cgs = 1
+@@ -187,7 +187,8 @@ kinetic_jet_offset = 0.0005
+ kinetic_jet_temperature = 1000000.0
+ 
+ <problem/cluster/magnetic_tower>
+-alpha         = 20
++potential_type = li
++li_alpha      = 20
+ l_scale       = 0.001
+ initial_field = 0.12431560000204142
+ l_mass_scale  = 0.001
+diff --git a/inputs/linear_wave1d.in b/inputs/linear_wave1d.in
+index 51f016b6..3229c3e6 100644
+--- a/inputs/linear_wave1d.in
++++ b/inputs/linear_wave1d.in
+@@ -35,8 +35,8 @@ ox2_bc = periodic
+ nx3 = 1
+ x3min = -0.5
+ x3max = 0.5
+-ix2_bc = periodic
+-ox2_bc = periodic
++ix3_bc = periodic
++ox3_bc = periodic
+ 
+ <parthenon/output0>
+ file_type = hdf5
+diff --git a/inputs/shattering.in b/inputs/shattering.in
+index 6ef46670..37f676be 100644
+--- a/inputs/shattering.in
++++ b/inputs/shattering.in
+@@ -61,7 +61,7 @@ first_order_flux_correct = true
+ 
+ <cooling>
+ enable_cooling = tabular                     # turn on with "tabular"
+-table_filename = /workspaces/athenapk/inputs/cooling_tables/schure.cooling_1.0Z
++table_filename = schure.cooling_1.0Z
+ lambda_units_cgs = 1
+ integrator = townsend 
+ cfl = 0
+diff --git a/src/hydro/diffusion/conduction.cpp b/src/hydro/diffusion/conduction.cpp
+index fc41c991..24559564 100644
+--- a/src/hydro/diffusion/conduction.cpp
++++ b/src/hydro/diffusion/conduction.cpp
+@@ -286,12 +286,14 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
+         auto &cons = cons_pack(b);
+         const auto &prim = prim_pack(b);
+ 
+-        // Variables only required in 3D case
++        // Variables only required in 2D/3D case
++        Real dTdy = 0.0;
+         Real dTdz = 0.0;
+ 
+         // clang-format off
+-        /* Monotonized temperature difference dT/dy */
+-        const auto dTdy =
++        if (ndim >= 2) {
++          /* Monotonized temperature difference dT/dy, 2D/3D problem ONLY */
++          dTdy =
+             limiters::lim4(prim(IPR, k, j + 1, i    ) / prim(IDN, k, j + 1, i    ) -
+                            prim(IPR, k, j    , i    ) / prim(IDN, k, j    , i    ),
+                            prim(IPR, k, j    , i    ) / prim(IDN, k, j    , i    ) -
+@@ -301,6 +303,7 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
+                            prim(IPR, k, j    , i - 1) / prim(IDN, k, j    , i - 1) -
+                            prim(IPR, k, j - 1, i - 1) / prim(IDN, k, j - 1, i - 1)) /
+             coords.Dxc<2>( k, j, i);
++        }
+ 
+         if (ndim >= 3) {
+           /* Monotonized temperature difference dT/dz, 3D problem ONLY */
+@@ -332,8 +335,8 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
+         if (thermal_diff.GetType() == Conduction::anisotropic) {
+           const auto Bx = 0.5 * (prim(IB1, k, j, i - 1) + prim(IB1, k, j, i));
+           const auto By = 0.5 * (prim(IB2, k, j, i - 1) + prim(IB2, k, j, i));
+-          const auto Bz =
+-              ndim >= 3 ? 0.5 * (prim(IB3, k, j, i - 1) + prim(IB3, k, j, i)) : 0.0;
++          // Bz is also required in 1D/2D as it contributes to the direction of b
++          const auto Bz = 0.5 * (prim(IB3, k, j, i - 1) + prim(IB3, k, j, i));
+           auto Bmag = std::sqrt(SQR(Bx) + SQR(By) + SQR(Bz));
+           Bmag = std::max(Bmag, TINY_NUMBER); /* limit in case B=0 */
+           const auto bx = Bx / Bmag;          // unit vector component
+@@ -428,8 +431,7 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
+         if (thermal_diff.GetType() == Conduction::anisotropic) {
+           const auto Bx = 0.5 * (prim(IB1, k, j - 1, i) + prim(IB1, k, j, i));
+           const auto By = 0.5 * (prim(IB2, k, j - 1, i) + prim(IB2, k, j, i));
+-          const auto Bz =
+-              ndim >= 3 ? 0.5 * (prim(IB3, k, j - 1, i) + prim(IB3, k, j, i)) : 0.0;
++          const auto Bz = 0.5 * (prim(IB3, k, j - 1, i) + prim(IB3, k, j, i));
+           auto Bmag = std::sqrt(SQR(Bx) + SQR(By) + SQR(Bz));
+           Bmag = std::max(Bmag, TINY_NUMBER); /* limit in case B=0 */
+           const auto by = By / Bmag;          // unit vector component
+diff --git a/src/hydro/glmmhd/dedner_source.cpp b/src/hydro/glmmhd/dedner_source.cpp
+index a8bcc898..171defa8 100644
+--- a/src/hydro/glmmhd/dedner_source.cpp
++++ b/src/hydro/glmmhd/dedner_source.cpp
+@@ -31,10 +31,14 @@ void DednerSource(MeshData<Real> *md, const Real beta_dt) {
+   // Using an alpha based parameter here following Mignone & Tzeferacos 2010 (27)
+   const auto coeff = std::exp(-alpha * c_h * beta_dt / mindx);
+ 
++  int j_offset = 1;
+   int k_offset = 1;
+-  // In 2D, offset is 0 so that the second order x3-derivatives are zero
++  // In 1D/2D, offsets are 0 so that the second order x2/x3-derivatives are zero
+   // Should (untested) not introduce a performance penalty, as vals at k,j,i are
+   // in the cache line from x1 derivative.
++  if (cons_pack.GetNdim() < 2) {
++    j_offset = 0;
++  }
+   if (cons_pack.GetNdim() < 3) {
+     k_offset = 0;
+   }
+@@ -53,7 +57,7 @@ void DednerSource(MeshData<Real> *md, const Real beta_dt) {
+           const Real divB =
+               0.5 * ((prim(IB1, k, j, i + 1) - prim(IB1, k, j, i - 1)) /
+                          coords.Dxc<1>(k, j, i) +
+-                     (prim(IB2, k, j + 1, i) - prim(IB2, k, j - 1, i)) /
++                     (prim(IB2, k, j + j_offset, i) - prim(IB2, k, j - j_offset, i)) /
+                          coords.Dxc<2>(k, j, i) +
+                      (prim(IB3, k + k_offset, j, i) - prim(IB3, k - k_offset, j, i)) /
+                          coords.Dxc<3>(k, j, i));
+@@ -64,7 +68,8 @@ void DednerSource(MeshData<Real> *md, const Real beta_dt) {
+               0.5 * beta_dt *
+               (prim(IB1, k, j, i) * (prim(IPS, k, j, i + 1) - prim(IPS, k, j, i - 1)) /
+                    coords.Dxc<1>(k, j, i) +
+-               prim(IB2, k, j, i) * (prim(IPS, k, j + 1, i) - prim(IPS, k, j - 1, i)) /
++               prim(IB2, k, j, i) *
++                   (prim(IPS, k, j + j_offset, i) - prim(IPS, k, j - j_offset, i)) /
+                    coords.Dxc<2>(k, j, i) +
+                prim(IB3, k, j, i) *
+                    (prim(IPS, k + k_offset, j, i) - prim(IPS, k - k_offset, j, i)) /
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..fc7e49c9 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -150,6 +150,7 @@ Real HydroHst(MeshData<Real> *md) {
+   auto hydro_pkg = md->GetBlockData(0)->GetBlockPointer()->packages.Get("Hydro");
+ 
+   const auto &cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
++  const bool multi_d = cons_pack.GetNdim() >= 2;
+   const bool three_d = cons_pack.GetNdim() == 3;
+ 
+   IndexRange ib = md->GetBlockData(0)->GetBoundsI(IndexDomain::interior);
+@@ -186,22 +187,26 @@ Real HydroHst(MeshData<Real> *md) {
+                   coords.CellVolume(k, j, i);
+           // relative divergence of B error, i.e., L * |div(B)| / |B|
+         } else if (hst == Hst::divb) {
++          // Only include active dimensions in both the derivatives and the length scale
+           Real divb =
+-              (cons(IB1, k, j, i + 1) - cons(IB1, k, j, i - 1)) / coords.Dxc<1>(k, j, i) +
+-              (cons(IB2, k, j + 1, i) - cons(IB2, k, j - 1, i)) / coords.Dxc<2>(k, j, i);
++              (cons(IB1, k, j, i + 1) - cons(IB1, k, j, i - 1)) / coords.Dxc<1>(k, j, i);
++          Real len_sqr = SQR(coords.Dxc<1>(k, j, i));
++          if (multi_d) {
++            divb += (cons(IB2, k, j + 1, i) - cons(IB2, k, j - 1, i)) /
++                    coords.Dxc<2>(k, j, i);
++            len_sqr += SQR(coords.Dxc<2>(k, j, i));
++          }
+           if (three_d) {
+             divb += (cons(IB3, k + 1, j, i) - cons(IB3, k - 1, j, i)) /
+                     coords.Dxc<3>(k, j, i);
++            len_sqr += SQR(coords.Dxc<3>(k, j, i));
+           }
+ 
+           Real abs_b = std::sqrt(SQR(cons(IB1, k, j, i)) + SQR(cons(IB2, k, j, i)) +
+                                  SQR(cons(IB3, k, j, i)));
+ 
+-          lsum += (abs_b != 0) ? 0.5 *
+-                                     (std::sqrt(SQR(coords.Dxc<1>(k, j, i)) +
+-                                                SQR(coords.Dxc<2>(k, j, i)) +
+-                                                SQR(coords.Dxc<3>(k, j, i)))) *
+-                                     std::abs(divb) / abs_b * coords.CellVolume(k, j, i)
++          lsum += (abs_b != 0) ? 0.5 * std::sqrt(len_sqr) * std::abs(divb) / abs_b *
++                                     coords.CellVolume(k, j, i)
+                                : 0; // Add zero when abs_b ==0
+         }
+       },
+@@ -269,7 +274,8 @@ TaskStatus AddSplitSourcesFirstOrder(MeshData<Real> *md, const SimTime &tm) {
+ 
+ TaskStatus AddSplitSourcesStrang(MeshData<Real> *md, const SimTime &tm) {
+   if (ProblemSourceStrangSplit != nullptr) {
+-    ProblemSourceStrangSplit(md, tm, tm.dt);
++    // Called once before and once after the main integration, i.e., dt/2 each
++    ProblemSourceStrangSplit(md, tm, 0.5 * tm.dt);
+   }
+   return TaskStatus::complete;
+ }
+@@ -399,6 +405,11 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+   if (pin->DoesParameterExist("hydro", "calc_dt_hyp")) {
+     calc_dt_hyp = pin->GetBoolean("hydro", "calc_dt_hyp");
+   }
++  // c_h of the divergence cleaning is derived from the hyperbolic timestep
++  PARTHENON_REQUIRE_THROWS(
++      calc_dt_hyp || fluid != Fluid::glmmhd || riemann == RiemannSolver::none,
++      "hydro/calc_dt_hyp = false is not supported for fluid = glmmhd "
++      "with hyperbolic fluxes.");
+   pkg->AddParam<>("calc_dt_hyp", calc_dt_hyp);
+ 
+   // Maximum dt. Useful for debugging.
+@@ -445,6 +456,10 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+ 
+   // flux used in all stages expect the first. First stage is set below based on integr.
+   FluxFun_t *flux_other_stage = nullptr;
++  PARTHENON_REQUIRE_THROWS(
++      flux_functions.count(std::make_tuple(fluid, recon, riemann)) > 0,
++      "Riemann solver '" + riemann_str + "' is not supported for fluid '" + fluid_str +
++          "' in combination with reconstruction '" + recon_str + "'.");
+   flux_other_stage = flux_functions.at(std::make_tuple(fluid, recon, riemann));
+ 
+   parthenon::HstVar_list hst_vars = {};
+@@ -501,10 +516,18 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+     if (fluid == Fluid::euler) {
+       pkg->AddParam<FirstOrderFluxCorrectFun_t *>("first_order_flux_correct_fun",
+                                                   FirstOrderFluxCorrect<Fluid::euler>);
++      pkg->AddParam<ApplyNeighborFluxCorrectFun_t *>(
++          "apply_neighbor_flux_correct_fun", ApplyNeighborFluxCorrect<Fluid::euler>);
+     } else if (fluid == Fluid::glmmhd) {
+       pkg->AddParam<FirstOrderFluxCorrectFun_t *>("first_order_flux_correct_fun",
+                                                   FirstOrderFluxCorrect<Fluid::glmmhd>);
++      pkg->AddParam<ApplyNeighborFluxCorrectFun_t *>(
++          "apply_neighbor_flux_correct_fun", ApplyNeighborFluxCorrect<Fluid::glmmhd>);
+     }
++    // Marks cells with corrected fluxes. Exchanged between blocks so that both blocks
++    // sharing a face use the same (corrected) flux, see ApplyNeighborFluxCorrect.
++    pkg->AddField("fofc_flag", Metadata({Metadata::Cell, Metadata::Derived,
++                                         Metadata::OneCopy, Metadata::FillGhost}));
+   }
+ 
+   if (pin->DoesBlockExist("units")) {
+@@ -525,9 +548,9 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+       pkg->AddParam<>("mu", mu);
+       pkg->AddParam<>("mu_e", mu_e);
+       pkg->AddParam<>("He_mass_fraction", He_mass_fraction);
+-      pkg->AddParam<>("mbar", mu * units.atomic_mass_unit());
+       // Following convention in the astro community, we're using mh as unit for the mean
+       // molecular weight
++      pkg->AddParam<>("mbar", mu * units.mh());
+       pkg->AddParam<>("mbar_over_kb", mu * units.mh() / units.k_boltzmann());
+     }
+ 
+@@ -571,6 +594,8 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+       conduction = Conduction::isotropic;
+     } else if (conduction_str == "anisotropic") {
+       conduction = Conduction::anisotropic;
++      PARTHENON_REQUIRE_THROWS(fluid == Fluid::glmmhd,
++                               "Anisotropic conduction requires hydro/fluid = glmmhd.");
+     } else if (conduction_str != "none") {
+       PARTHENON_FAIL(
+           "Unknown conduction method. Options are: none, isotropic, anisotropic");
+@@ -679,6 +704,8 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+     auto resistivity_str = pin->GetOrAddString("diffusion", "resistivity", "none");
+     if (resistivity_str == "ohmic") {
+       resistivity = Resistivity::ohmic;
++      PARTHENON_REQUIRE_THROWS(fluid == Fluid::glmmhd,
++                               "Resistivity requires hydro/fluid = glmmhd.");
+     } else if (resistivity_str != "none") {
+       PARTHENON_FAIL("Unknown resistivity method. Options are: none, ohmic");
+     }
+@@ -720,6 +747,12 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+       PARTHENON_FAIL("AthenaPK unknown integration method for diffusion processes. "
+                      "Options are: none, unsplit, rkl2");
+     }
++    PARTHENON_REQUIRE_THROWS(
++        diffint != DiffInt::none ||
++            (conduction == Conduction::none && viscosity == Viscosity::none &&
++             resistivity == Resistivity::none),
++        "Diffusive processes are enabled but would be ignored without an integrator. "
++        "Please set diffusion/integrator to either 'unsplit' or 'rkl2'.");
+     if (diffint != DiffInt::none) {
+       // As in Athena++ a cfl safety factor is also applied to the theoretical limit.
+       // By default it is equal to the hyperbolic cfl.
+@@ -850,7 +883,12 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+                       "Make sure to set refinement/njeans > 0 (typically 8-16).");
+     pkg->AddParam<Real>("refinement/njeans", njeans);
+   } else if (refine_str == "user") {
++    PARTHENON_REQUIRE_THROWS(Hydro::ProblemCheckRefinementBlock != nullptr,
++                             "refinement/type = user requires a problem generator that "
++                             "provides a refinement criterion.");
+     pkg->CheckRefinementBlock = Hydro::ProblemCheckRefinementBlock;
++  } else if (refine_str != "unset") {
++    PARTHENON_FAIL("AthenaPK hydro: Unknown refinement type.");
+   }
+ 
+   if (ProblemInitPackageData != nullptr) {
+@@ -1038,9 +1076,11 @@ TaskStatus CalculateFluxesTight(std::shared_ptr<MeshData<Real>> &md) {
+   const int ndim = pmb->pmy_mesh->ndim;
+   auto riemann = Riemann<fluid, RiemannSolver::llf>();
+   // loop bounds are chosen so that all active fluxes are calculated
++  const int ju = ndim >= 2 ? jb.e + 1 : jb.e;
++  const int ku = ndim >= 3 ? kb.e + 1 : kb.e;
+   parthenon::par_for(
+       DEFAULT_LOOP_PATTERN, "DC LLF fluxes", parthenon::DevExecSpace(), 0,
+-      cons_in.GetDim(5) - 1, kb.s, kb.e + 1, jb.s, jb.e + 1, ib.s, ib.e + 1,
++      cons_in.GetDim(5) - 1, kb.s, ku, jb.s, ju, ib.s, ib.e + 1,
+       KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
+         auto &cons = cons_in(b);
+         const auto &prim = prim_in(b);
+@@ -1053,6 +1093,10 @@ TaskStatus CalculateFluxesTight(std::shared_ptr<MeshData<Real>> &md) {
+         }
+       });
+ 
++  if (pkg->Param<DiffInt>("diffint") == DiffInt::unsplit) {
++    CalcDiffFluxes(pkg.get(), md.get());
++  }
++
+   return TaskStatus::complete;
+ }
+ 
+@@ -1296,7 +1340,12 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+ 
+   std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
+   auto u0_cons_pack = u0_data->PackVariablesAndFluxes(flags_ind);
+-  auto const &u0_prim_pack = u0_data->PackVariables(std::vector<std::string>{"prim"});
++  // The low order update needs to be a forward Euler step starting from the state the
++  // fluxes are calculated with. For stages that start from u1 (gam0 = 0, e.g., the full
++  // step of vl2) this is the original state in u1 and for the others the current one in
++  // u0.
++  auto const &u0_prim_pack =
++      (gam0 == 0.0 ? u1_data : u0_data)->PackVariables(std::vector<std::string>{"prim"});
+   auto u1_cons_pack = u1_data->PackVariablesAndFluxes(flags_ind);
+   auto pkg = pmb->packages.Get("Hydro");
+ 
+@@ -1312,6 +1361,17 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+ 
+   const int ndim = pmb->pmy_mesh->ndim;
+ 
++  auto flag_pack = u0_data->PackVariables(std::vector<std::string>{"fofc_flag"});
++  const auto ibe = pmb->cellbounds.GetBoundsI(IndexDomain::entire);
++  const auto jbe = pmb->cellbounds.GetBoundsJ(IndexDomain::entire);
++  const auto kbe = pmb->cellbounds.GetBoundsK(IndexDomain::entire);
++  parthenon::par_for(
++      DEFAULT_LOOP_PATTERN, "Reset fofc_flag", parthenon::DevExecSpace(), 0,
++      flag_pack.GetDim(5) - 1, kbe.s, kbe.e, jbe.s, jbe.e, ibe.s, ibe.e,
++      KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
++        flag_pack(b, 0, k, j, i) = 0.0;
++      });
++
+   constexpr int NVAR = GetNVars<fluid>();
+ 
+   auto riemann = Riemann<fluid, RiemannSolver::llf>();
+@@ -1386,6 +1446,7 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+             riemann.Solve(eos, k, j, i, IV3, u0_prim, u0_cons, c_h);
+             riemann.Solve(eos, k + 1, j, i, IV3, u0_prim, u0_cons, c_h);
+           }
++          flag_pack(b, 0, k, j, i) = 1.0;
+           lnum_corrected += 1;
+         },
+         Kokkos::Sum<std::int64_t>(num_corrected),
+@@ -1401,4 +1462,61 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+   return TaskStatus::complete;
+ }
+ 
++// FirstOrderFluxCorrect only corrects the fluxes of the interior cells of each block. For
++// faces shared between blocks this would result in different fluxes on either side (and,
++// thus, violate conservation) if only one of the adjacent cells was corrected. Therefore,
++// apply the correction also if the ghost cell (whose fofc_flag was set in the neighboring
++// block) was corrected. The result is identical as the prims in ghost cells are in sync.
++template <Fluid fluid>
++TaskStatus ApplyNeighborFluxCorrect(MeshData<Real> *md, MeshData<Real> *u1_data,
++                                    const Real gam0) {
++  auto pmb = md->GetBlockData(0)->GetBlockPointer();
++  const auto ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
++  const auto jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
++  const auto kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
++
++  std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
++  auto cons_pack = md->PackVariablesAndFluxes(flags_ind);
++  // same primitives as in FirstOrderFluxCorrect
++  const auto &prim_pack =
++      (gam0 == 0.0 ? u1_data : md)->PackVariables(std::vector<std::string>{"prim"});
++  const auto &flag_pack = md->PackVariables(std::vector<std::string>{"fofc_flag"});
++
++  auto pkg = pmb->packages.Get("Hydro");
++  const auto &eos =
++      pkg->Param<typename std::conditional<fluid == Fluid::euler, AdiabaticHydroEOS,
++                                           AdiabaticGLMMHDEOS>::type>("eos");
++  const Real c_h = fluid == Fluid::glmmhd ? pkg->Param<Real>("c_h") : 0.0;
++  const int ndim = pmb->pmy_mesh->ndim;
++  auto riemann = Riemann<fluid, RiemannSolver::llf>();
++
++  parthenon::par_for(
++      DEFAULT_LOOP_PATTERN, "ApplyNeighborFluxCorrect", parthenon::DevExecSpace(), 0,
++      cons_pack.GetDim(5) - 1, kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
++      KOKKOS_LAMBDA(const int b, const int k, const int j, const int i) {
++        const auto &prim = prim_pack(b);
++        auto &cons = cons_pack(b);
++        if (i == ib.s && flag_pack(b, 0, k, j, i - 1) > 0.0) {
++          riemann.Solve(eos, k, j, i, IV1, prim, cons, c_h);
++        }
++        if (i == ib.e && flag_pack(b, 0, k, j, i + 1) > 0.0) {
++          riemann.Solve(eos, k, j, i + 1, IV1, prim, cons, c_h);
++        }
++        if (ndim >= 2 && j == jb.s && flag_pack(b, 0, k, j - 1, i) > 0.0) {
++          riemann.Solve(eos, k, j, i, IV2, prim, cons, c_h);
++        }
++        if (ndim >= 2 && j == jb.e && flag_pack(b, 0, k, j + 1, i) > 0.0) {
++          riemann.Solve(eos, k, j + 1, i, IV2, prim, cons, c_h);
++        }
++        if (ndim >= 3 && k == kb.s && flag_pack(b, 0, k - 1, j, i) > 0.0) {
++          riemann.Solve(eos, k, j, i, IV3, prim, cons, c_h);
++        }
++        if (ndim >= 3 && k == kb.e && flag_pack(b, 0, k + 1, j, i) > 0.0) {
++          riemann.Solve(eos, k + 1, j, i, IV3, prim, cons, c_h);
++        }
++      });
++
++  return TaskStatus::complete;
++}
++
+ } // namespace Hydro
+diff --git a/src/hydro/hydro.hpp b/src/hydro/hydro.hpp
+index 7310bdca..3cadabe3 100644
+--- a/src/hydro/hydro.hpp
++++ b/src/hydro/hydro.hpp
+@@ -52,6 +52,12 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+                                  const Real gam0, const Real gam1, const Real beta_dt);
+ using FirstOrderFluxCorrectFun_t = decltype(FirstOrderFluxCorrect<Fluid::glmmhd>);
+ 
++// Apply corrections of cells in neighboring blocks to the shared faces.
++template <Fluid fluid>
++TaskStatus ApplyNeighborFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_data,
++                                    const Real gam0);
++using ApplyNeighborFluxCorrectFun_t = decltype(ApplyNeighborFluxCorrect<Fluid::glmmhd>);
++
+ using FluxFunKey_t = std::tuple<Fluid, Reconstruction, RiemannSolver>;
+ 
+ // Add flux function pointer to map containing all compiled in flux functions
+diff --git a/src/hydro/hydro_driver.cpp b/src/hydro/hydro_driver.cpp
+index 4decb004..c8d6e096 100644
+--- a/src/hydro/hydro_driver.cpp
++++ b/src/hydro/hydro_driver.cpp
+@@ -560,6 +560,19 @@ TaskCollection HydroDriver::MakeTaskCollection(BlockList_t &blocks, int stage) {
+       first_order_flux_correct =
+           tl.AddTask(calc_flux, first_order_flux_correct_fun, mu0.get(), mu1.get(),
+                      stage_weight, start_weight, beta_dt);
++      // Use identical fluxes on faces shared between blocks
++      auto &mu0_flag = pmesh->mesh_data.AddShallow("fofc_flag_exchange", mu0,
++                                                   std::vector<std::string>{"fofc_flag"});
++      const auto any = parthenon::BoundaryType::any;
++      auto start_flag = tl.AddTask(none, parthenon::StartReceiveBoundBufs<any>, mu0_flag);
++      auto exchange_flag = parthenon::AddBoundaryExchangeTasks(
++          first_order_flux_correct | start_flag, tl, mu0_flag, pmesh->multilevel,
++          Tracers::ApplyItoBoundaryConditions);
++      first_order_flux_correct =
++          tl.AddTask(exchange_flag,
++                     hydro_pkg->Param<ApplyNeighborFluxCorrectFun_t *>(
++                         "apply_neighbor_flux_correct_fun"),
++                     mu0.get(), mu1.get(), stage_weight);
+     }
+ 
+     auto send_flx = tl.AddTask(first_order_flux_correct,
+diff --git a/src/hydro/prolongation/custom_ops.hpp b/src/hydro/prolongation/custom_ops.hpp
+index 4693e755..3dbef073 100644
+--- a/src/hydro/prolongation/custom_ops.hpp
++++ b/src/hydro/prolongation/custom_ops.hpp
+@@ -114,7 +114,7 @@ struct ProlongateCellMinModMultiD {
+                              &dx3fp);
+       gx3c =
+           GradMinMod(fc, coarse(element_idx, l, m, n, k - 1, j, i),
+-                     coarse(element_idx, l, m, n, k + 1, j, i), dx3m, dx3p, gx3m, dx3p);
++                     coarse(element_idx, l, m, n, k + 1, j, i), dx3m, dx3p, gx3m, gx3p);
+     }
+ 
+     // Max. expected total difference. (dx#fm/p are positive by construction)
+diff --git a/src/hydro/srcterms/tabular_cooling.cpp b/src/hydro/srcterms/tabular_cooling.cpp
+index 6cd77a09..4daae936 100644
+--- a/src/hydro/srcterms/tabular_cooling.cpp
++++ b/src/hydro/srcterms/tabular_cooling.cpp
+@@ -48,7 +48,7 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+   const Real lambda_units_cgs = pin->GetReal("cooling", "lambda_units_cgs");
+   // Convert erg cm^3/s to code units
+   const Real lambda_units =
+-      lambda_units_cgs / (units.erg() * pow(units.cm(), 3) / units.s());
++      lambda_units_cgs * (units.erg() * pow(units.cm(), 3) / units.s());
+ 
+   const auto integrator_str = pin->GetOrAddString("cooling", "integrator", "rk12");
+   if (integrator_str == "rk12") {
+@@ -131,7 +131,7 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+ 
+       // Add to growing list
+       log_temps.push_back(log_temp);
+-      log_lambdas.push_back(log_lambda - std::log10(lambda_units));
++      log_lambdas.push_back(log_lambda + std::log10(lambda_units));
+ 
+     } catch (const std::invalid_argument &ia) {
+       msg << "### FATAL ERROR in function [TabularCooling::TabularCooling]" << std::endl
+@@ -228,8 +228,9 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+     Kokkos::deep_copy(lambdas_, host_lambdas);
+     Kokkos::deep_copy(temps_, host_temps);
+ 
+-    // Coeffs are for intervals, i.e., only n_temp_ - 1 entries
+-    const auto n_bins = n_temp_ - 1;
++    // Coeffs are for intervals, i.e., n_temp_ - 1 entries plus one for free-free cooling
++    // above the table (matching CoolingTableObj::DeDt)
++    const auto n_bins = n_temp_;
+     townsend_Y_k_ = ParArray1D<Real>("townsend_Y_k_", n_bins);
+     townsend_alpha_k_ = ParArray1D<Real>("townsend_alpha_k_", n_bins);
+ 
+@@ -238,23 +239,29 @@ TabularCooling::TabularCooling(ParameterInput *pin,
+     auto host_townsend_alpha_k = Kokkos::create_mirror_view(townsend_alpha_k_);
+ 
+     // Initialize piecewise power law indices
+-    for (unsigned int i = 0; i < n_bins; i++) {
++    for (unsigned int i = 0; i < n_bins - 1; i++) {
+       // Could use log_lambdas_ here, but using lambdas_ instead as they've already been
+       // converted to code units.
+       host_townsend_alpha_k(i) =
+           (std::log10(host_lambdas(i + 1)) - std::log10(host_lambdas(i))) /
+           (log_temps[i + 1] - log_temps[i]);
+-      PARTHENON_REQUIRE(host_townsend_alpha_k(i) != 1.0,
+-                        "Need to implement special case for Townsend piecewise fits.");
++      // The expressions for the TEF are singular for alpha_k = 1 and dominated by
++      // roundoff close to it. Slightly shifting alpha_k keeps both the roundoff and the
++      // change of the cooling rate (within a bin) negligible.
++      const Real min_alpha_k_m1 = std::sqrt(std::numeric_limits<Real>::epsilon());
++      if (std::abs(host_townsend_alpha_k(i) - 1.0) < min_alpha_k_m1) {
++        host_townsend_alpha_k(i) = 1.0 + min_alpha_k_m1;
++      }
+     }
++    host_townsend_alpha_k(n_bins - 1) = 0.5;
+ 
+     // Calculate TEF (temporal evolution functions Y_k recursively), (Eq. A6)
+     host_townsend_Y_k(n_bins - 1) = 0.0; // Last Y_N = Y(T_ref) = 0
+ 
+     for (int i = n_bins - 2; i >= 0; i--) {
+       const auto alpha_k_m1 = host_townsend_alpha_k(i) - 1.0;
+-      const auto step = (host_lambdas(n_bins) / host_lambdas(i)) *
+-                        (host_temps(i) / host_temps(n_bins)) *
++      const auto step = (host_lambdas(n_bins - 1) / host_lambdas(i)) *
++                        (host_temps(i) / host_temps(n_bins - 1)) *
+                         (std::pow(host_temps(i) / host_temps(i + 1), alpha_k_m1) - 1.0) /
+                         alpha_k_m1;
+ 
+diff --git a/src/hydro/srcterms/tabular_cooling.hpp b/src/hydro/srcterms/tabular_cooling.hpp
+index 9f4a2467..009c49f5 100644
+--- a/src/hydro/srcterms/tabular_cooling.hpp
++++ b/src/hydro/srcterms/tabular_cooling.hpp
+@@ -47,7 +47,7 @@ struct RK12Stepper {
+   static KOKKOS_INLINE_FUNCTION parthenon::Real OptimalStep(const parthenon::Real h,
+                                                             const parthenon::Real err,
+                                                             const parthenon::Real tol) {
+-    return 0.95 * h * pow(tol / err, 2);
++    return 0.95 * h * pow(tol / err, 1. / 2.);
+   }
+ };
+ 
+@@ -81,7 +81,7 @@ struct RK45Stepper {
+   static KOKKOS_INLINE_FUNCTION parthenon::Real OptimalStep(const parthenon::Real h,
+                                                             const parthenon::Real err,
+                                                             const parthenon::Real tol) {
+-    return 0.95 * h * pow(tol / err, 5);
++    return 0.95 * h * pow(tol / err, 1. / 5.);
+   }
+ };
+ 
+@@ -151,12 +151,17 @@ class CoolingTableObj {
+       // Inside table, interpolate assuming log spaced temperatures
+ 
+       // Determine where temp is in the table
++      // (limited to the last interval in case log_temp is at the upper end of the table)
+       const unsigned int i_temp =
+-          static_cast<unsigned int>((log_temp - log_temp_start_) / d_log_temp_);
++          std::min(static_cast<unsigned int>((log_temp - log_temp_start_) / d_log_temp_),
++                   n_temp_ - 2);
+       const Real log_temp_i = log_temp_start_ + d_log_temp_ * i_temp;
+ 
+       // log_temp should be between log_temps[i_temp] and log_temps[i_temp+1]
+-      PARTHENON_REQUIRE(log_temp >= log_temp_i && log_temp <= log_temp_i + d_log_temp_,
++      // (up to roundoff)
++      const Real eps = 1e-6 * d_log_temp_;
++      PARTHENON_REQUIRE(log_temp >= log_temp_i - eps &&
++                            log_temp <= log_temp_i + d_log_temp_ + eps,
+                         "FATAL ERROR in [CoolingTable::DeDt]: Failed to find log_temp");
+ 
+       const Real log_lambda_i = log_lambdas_(i_temp);
+diff --git a/src/main.cpp b/src/main.cpp
+index c3a2c860..80d12218 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -114,7 +114,6 @@ int main(int argc, char *argv[]) {
+     pman.app_input->ProblemGenerator = lw_implode::ProblemGenerator;
+   } else if (problem == "rand_blast") {
+     pman.app_input->ProblemGenerator = rand_blast::ProblemGenerator;
+-    Hydro::ProblemInitPackageData = rand_blast::ProblemInitPackageData;
+     Hydro::ProblemSourceFirstOrder = rand_blast::RandomBlasts;
+   } else if (problem == "cluster") {
+     pman.app_input->MeshProblemGenerator = cluster::ProblemGenerator;
+diff --git a/src/particles/custom_rng.hpp b/src/particles/custom_rng.hpp
+index f73e3674..38889b28 100644
+--- a/src/particles/custom_rng.hpp
++++ b/src/particles/custom_rng.hpp
+@@ -42,7 +42,7 @@ uint64_t hash(uint64_t seed) {
+ }
+ 
+ // ===================================================================================
+-// Generate a unique, deterministic seed from spatial indices, population, ID, and time
++// Generate a unique, deterministic seed from spatial indices, population, ID, and cycle
+ // Adapted from:
+ // https://ieeexplore.ieee.org/document/4273369
+ //
+@@ -53,15 +53,12 @@ uint64_t hash(uint64_t seed) {
+ // before returning so every caller gets a well-mixed value, rather than relying
+ // on each call site to remember to re-hash it. `population` (a swarm/population
+ // index) is included so different tracer populations draw independent streams
+-// even when sampling the same cell at the same time.
++// even when sampling the same cell at the same time. The cycle number, rather than the
++// time, separates the steps, so that the draws do not depend on the code units.
+ // ===================================================================================
+ 
+ KOKKOS_INLINE_FUNCTION
+-uint64_t SeedFromIndices(int k, int j, int i, int gid, int population, double time) {
+-
+-  // Convert time to an integer
+-  // Since time is of order 1, need multiplication by 1e9 to keep the precision
+-  uint64_t time_scaled = static_cast<uint64_t>(time * 1e9);
++uint64_t SeedFromIndices(int k, int j, int i, int gid, int population, int ncycle) {
+ 
+   // Combine all values using different large prime numbers
+   uint64_t seed = static_cast<uint64_t>(i) * 73856093ull;
+@@ -69,7 +66,7 @@ uint64_t SeedFromIndices(int k, int j, int i, int gid, int population, double ti
+   seed ^= static_cast<uint64_t>(k) * 83492791ull;
+   seed ^= static_cast<uint64_t>(gid) * 23456789ull;
+   seed ^= static_cast<uint64_t>(population) * 15485863ull;
+-  seed ^= static_cast<uint64_t>(time_scaled) * 53123459ull;
++  seed ^= static_cast<uint64_t>(ncycle) * 53123459ull;
+ 
+   return hash(seed);
+ }
+diff --git a/src/particles/particles_utils.cpp b/src/particles/particles_utils.cpp
+index 0f88b4f7..2802c073 100644
+--- a/src/particles/particles_utils.cpp
++++ b/src/particles/particles_utils.cpp
+@@ -76,6 +76,7 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
+ 
+   // Getting variable required for temperature
+   auto current_time = tm.time;
++  const auto ncycle = tm.ncycle;
+   Real mbar_over_kb = -1;
+   if (hydro_pkg->AllParams().hasKey("mbar_over_kb")) {
+     mbar_over_kb = hydro_pkg->Param<Real>("mbar_over_kb");
+@@ -182,8 +183,8 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
+                                      ? p_injection
+                                      : -1; // Could be replaced by e.g. SFR
+ 
+-            auto seed = SeedFromIndices(k, j, i, gid, static_cast<int>(k_population),
+-                                        current_time);
++            auto seed =
++                SeedFromIndices(k, j, i, gid, static_cast<int>(k_population), ncycle);
+             auto rnd = random_double(seed);
+             if (rnd < p_local) {
+               lnpart += 1;
+@@ -251,8 +252,8 @@ TaskStatus InjectParticles(MeshBlockData<Real> *mbd, parthenon::SimTime &tm,
+                                      ? p_injection
+                                      : -1; // Could be replaced by e.g. SFR
+ 
+-            auto seed = SeedFromIndices(k, j, i, gid, static_cast<int>(k_population),
+-                                        current_time);
++            auto seed =
++                SeedFromIndices(k, j, i, gid, static_cast<int>(k_population), ncycle);
+             auto rnd = random_double(seed);
+ 
+             if (rnd < p_local) {
+diff --git a/src/particles/particles_utils.hpp b/src/particles/particles_utils.hpp
+index 169cf4c8..091c84cb 100644
+--- a/src/particles/particles_utils.hpp
++++ b/src/particles/particles_utils.hpp
+@@ -60,7 +60,7 @@ enum class ParticlesCriterion {
+ /* ===============================================================================
+ CalculateRefinementScale: rescale the number of particles to be added to a given
+ block to match the resolution of the `reference_level` refinement level. Each
+-refinement level multiplies the cell count by 2^ndim (4 in 2D, 8 in 3D).
++refinement level multiplies the cell count by 2^ndim.
+ =============================================================================== */
+ 
+ KOKKOS_INLINE_FUNCTION
+@@ -71,7 +71,7 @@ Real CalculateRefinementScale(const int block_level, const int root_level,
+   }
+   const int level = block_level - root_level;
+   const int dlevel = reference_level - level;
+-  const Real children_per_level = (ndim == 3) ? 8.0 : 4.0;
++  const Real children_per_level = static_cast<Real>(1 << ndim);
+   return Kokkos::pow(children_per_level, dlevel);
+ }
+ 
+diff --git a/src/particles/tracers/tracers.cpp b/src/particles/tracers/tracers.cpp
+index 8b6ee2fd..d218c7af 100644
+--- a/src/particles/tracers/tracers.cpp
++++ b/src/particles/tracers/tracers.cpp
+@@ -63,6 +63,7 @@ constexpr uint64_t kRollHop = 1;   // leave the cell or stay
+ constexpr uint64_t kRollFace = 2;  // through which face
+ constexpr uint64_t kRollChild = 3; // CenterTracers: which child cell
+ constexpr uint64_t kRollIto = 4;   // Ito kick along x1; x2 and x3 use 5 and 6
++constexpr uint64_t kRollSeed = 7;  // initial x1 position; x2 and x3 use 8 and 9
+ 
+ // Per-step mean displacement (components 0..ndim-1), its variance (ndim..2ndim-1) and,
+ // for Ito-3, its third central moment (2ndim..3ndim-1)
+@@ -667,6 +668,9 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+     tracers_pkg->UpdateParam<bool>("initial_seed_done", true);
+     return;
+   } else if (seed_method == "user") {
++    PARTHENON_REQUIRE_THROWS(ProblemSeedInitialTracers != nullptr,
++                             "tracers/initial_seed_method=user requires a problem "
++                             "generator that sets ProblemSeedInitialTracers.");
+     ProblemSeedInitialTracers(pmesh, pin, tm);
+     tracers_pkg->UpdateParam<bool>("initial_seed_done", true);
+   } else if (seed_method == "random_per_block") {
+@@ -718,13 +722,7 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+ 
+         // Loading the swarm data
+         auto &swarm = pmb->meshblock_data.Get()->GetSwarmData()->Get(swarm_name);
+-        // A large per-population offset keeps each population's stream distinct
+-        // without perturbing the single-population case (k_population == 0).
+         const auto rng_seed = tracers_pkg->Param<int>(swarm_name + "_rng_seed");
+-        uint64_t seed = static_cast<uint64_t>(pmb->gid) +
+-                        static_cast<uint64_t>(rng_seed) +
+-                        static_cast<uint64_t>(k_population) * utils::custom_rng::PHI_64;
+-        RNGPool rng_pool(seed);
+ 
+         IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+         IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+@@ -769,13 +767,17 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+             "SeedInitialTracers::random_per_block", 0,
+             new_particles_context.GetNewParticlesMaxIndex(),
+             KOKKOS_LAMBDA(const int new_n) {
+-              auto rng_gen = rng_pool.get_state();
+               const int n = new_particles_context.GetNewParticleIndex(new_n);
++              id(n) = block_offset + n;
+ 
+-              const Real x_rand = x_min + rng_gen.drand() * (x_max - x_min);
+-              const Real y_rand = y_min + rng_gen.drand() * (y_max - y_min);
+-              const Real z_rand =
+-                  (nx3 > 1) ? (z_min + rng_gen.drand() * (z_max - z_min)) : z_min;
++              // Keyed on the tracer like all other draws (c.f. TracerRoll), so that the
++              // positions depend neither on thread placement nor hardware.
++              const auto roll = [&](const uint64_t dir) {
++                return TracerRoll(rng_seed, k_population, id(n), 0, kRollSeed + dir);
++              };
++              const Real x_rand = x_min + roll(0) * (x_max - x_min);
++              const Real y_rand = y_min + roll(1) * (y_max - y_min);
++              const Real z_rand = (nx3 > 1) ? (z_min + roll(2) * (z_max - z_min)) : z_min;
+ 
+               if (cell_centered_injection) {
+                 // Cell-centered seeding: find cell and place at center
+@@ -791,9 +793,7 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+                 z(n) = z_rand;
+               }
+ 
+-              // Update IDs and injection time / lifetime
+-              id(n) = block_offset + n;
+-
++              // Update injection time / lifetime
+               if (track_injection_time) {
+                 t_inj(n) = current_time;
+               }
+@@ -801,8 +801,6 @@ void SeedInitialTracers(Mesh *pmesh, ParameterInput *pin, parthenon::SimTime &tm
+                 ltime(n) = lifetime;
+               }
+ 
+-              rng_pool.free_state(rng_gen);
+-
+               bool on_current_mesh_block = true;
+               swarm_d.GetNeighborBlockIndex(n, x(n), y(n), z(n), on_current_mesh_block);
+             });
+@@ -954,11 +952,15 @@ std::shared_ptr<MeshData<Real>> &HydroExchangeData(std::shared_ptr<MeshData<Real
+   auto *pmesh = md->GetParentPointer();
+   const auto advection_method =
+       pmesh->packages.Get("tracers")->Param<AdvectMethod>("advection_method");
+-  if (advection_method != AdvectMethod::Ito || md->NumBlocks() == 0) return md;
++  // The marker for first order flux correction is also exchanged separately
++  const bool fofc = pmesh->packages.Get("Hydro")->Param<bool>("first_order_flux_correct");
++  if ((advection_method != AdvectMethod::Ito && !fofc) || md->NumBlocks() == 0) return md;
+ 
+   std::vector<std::string> names;
+   for (const auto &var : md->GetBlockData(0)->GetVariableVector()) {
+-    if (var->label() != ito_moments) names.push_back(var->label());
++    if (var->label() != ito_moments && var->label() != "fofc_flag") {
++      names.push_back(var->label());
++    }
+   }
+   return pmesh->mesh_data.AddShallow("tracers_hydro_exchange", md, names);
+ }
+@@ -999,7 +1001,13 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+   // For Ito method (if needed), with ghosts from this step's exchange
+   auto ito_pack = parthenon::VariablePack<parthenon::Real>{};
+   bool ito_third = false;
++  // Reflecting walls of this block: gas does not cross them, but a random kick could
++  Kokkos::Array<bool, 6> wall{};
+   if (advection_method == AdvectMethod::Ito) {
++    for (int face = 0; face < 2 * pmb->pmy_mesh->ndim; ++face) {
++      wall[face] = pmb->boundary_flag[face] != parthenon::BoundaryFlag::block &&
++                   pmb->pmy_mesh->mesh_bc_names[face] == "reflecting";
++    }
+     ito_third = tracers_pkg->Param<int>("ito_order") == 3;
+     ito_pack = mbd->PackVariables(std::vector<std::string>{ito_moments});
+   }
+@@ -1008,6 +1016,10 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+   const auto ncycle = tm.ncycle;
+ 
+   auto ndim = pmb->pmy_mesh->ndim;
++  const bool multilevel = pmb->pmy_mesh->multilevel;
++  const IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
++  const IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
++  const IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+ 
+   // Looping on the N independent swarms
+   for (std::size_t k_population = 0; k_population < swarm_names.size(); ++k_population) {
+@@ -1147,10 +1159,19 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+               const int j_new = j + dj;
+               const int k_new = k + dk;
+ 
+-              // Updating position
+-              x(n) = coords.Xc<1>(i_new);
+-              y(n) = coords.Xc<2>(j_new);
+-              z(n) = coords.Xc<3>(k_new);
++              // Updating position. The neighboring block may be finer: only its first
++              // cell layer received the mass of this face, so stop a quarter cell behind
++              // the face, i.e. at the center of that layer. CenterTracers does the rest.
++              if (multilevel && (i_new < ib.s || i_new > ib.e || j_new < jb.s ||
++                                 j_new > jb.e || k_new < kb.s || k_new > kb.e)) {
++                x(n) = coords.Xc<1>(i) + 0.75 * di * dx;
++                y(n) = coords.Xc<2>(j) + 0.75 * dj * dy;
++                z(n) = coords.Xc<3>(k) + 0.75 * dk * dz;
++              } else {
++                x(n) = coords.Xc<1>(i_new);
++                y(n) = coords.Xc<2>(j_new);
++                z(n) = coords.Xc<3>(k_new);
++              }
+ 
+               bool unused_temp = true;
+               swarm_d.GetNeighborBlockIndex(n, x(n), y(n), z(n), unused_temp);
+@@ -1184,9 +1205,18 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+                   step[d] = mean;
+                 }
+               }
+-              x(n) += step[0];
+-              y(n) += step[1];
+-              z(n) += step[2];
++              const Real lower[3] = {swarm_d.x_min_, swarm_d.y_min_, swarm_d.z_min_};
++              const Real upper[3] = {swarm_d.x_max_, swarm_d.y_max_, swarm_d.z_max_};
++              Real pos[3] = {x(n) + step[0], y(n) + step[1], z(n) + step[2]};
++              for (int d = 0; d < ndim; ++d) {
++                if (wall[2 * d] && pos[d] < lower[d]) pos[d] = 2.0 * lower[d] - pos[d];
++                if (wall[2 * d + 1] && pos[d] > upper[d]) {
++                  pos[d] = 2.0 * upper[d] - pos[d];
++                }
++              }
++              x(n) = pos[0];
++              y(n) = pos[1];
++              z(n) = pos[2];
+ 
+               bool unused_temp = true;
+               swarm_d.GetNeighborBlockIndex(n, x(n), y(n), z(n), unused_temp);
+@@ -1201,12 +1231,11 @@ TaskStatus AdvectTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+ } // AdvectTracers
+ 
+ /* ===============================================================================
+-CenterTracers: if the advection method is Monte Carlo, tracers are always moved by
+-one cell. So if ones is transmitted to a neighboring (thinner) refinement, it will
+-initially sit at the middle of an oct. Following Cadiou et al. 2019, we randomly
+-select one of the 8 cells belonging to that oct and replace the tracer in it. If
+-the tracer was transmitted to a coarser region, its position is simply updated to
+-the center of the host cell (see diagrams)
++CenterTracers: if the advection method is Monte Carlo, tracers sit at cell centers, but
++those that just entered a block were left a quarter of their old cell behind the face
++they crossed. In a block of the same or a coarser level, they move to the center of the
++host cell. In a finer block, they move to one of the 2^(ndim-1) cells that share the
++crossed coarse face, picked at random (see diagrams).
+ =============================================================================== */
+ TaskStatus CenterTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+ 
+@@ -1220,6 +1249,9 @@ TaskStatus CenterTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+   }
+   auto block_level = pmb->loc.level();
+   auto ndim = pmb->pmy_mesh->ndim;
++  const IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
++  const IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
++  const IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+   const auto ncycle = tm.ncycle;
+   auto swarm_names = tracers_pkg->Param<std::vector<std::string>>("swarm_names");
+ 
+@@ -1245,72 +1277,47 @@ TaskStatus CenterTracers(MeshBlockData<Real> *mbd, parthenon::SimTime &tm) {
+         "CenterTracers::PartLoop", 0, max_active_index, KOKKOS_LAMBDA(const int n) {
+           if (swarm_d.IsActive(n)) {
+ 
+-            // Recentering only if level has changed
+-            const int particle_level = level(n);
+-            // FillTracers hasn't yet been called, so particle_level corresponds to the
++            // FillTracers hasn't yet been called, so level(n) corresponds to the
+             // refinement level before advection / communication.
+-            if (particle_level < block_level) {
++            int k, j, i;
++            swarm_d.Xtoijk(x(n), y(n), z(n), i, j, k);
++            if (level(n) < block_level) {
+ 
+               // ======================================================================
+-              // Particle P just entered a more refined level. It sits at the center of
+-              // the oct (P' position). We select one of the 8 neighboring cell by
+-              // randomly generating displacement wrt to the oct center, and overwrite
+-              // x/y/z(n) as being the center of the obtained host cell (P* position).
++              // Particle P just entered a more refined level. It sits at P', the center
++              // of the coarse face shifted into the first layer of fine cells, i.e., at a
++              // fine cell center along the hop and at a fine cell corner across it. Pick
++              // one of the two cells next to the corner in each direction across.
+ 
+               //   +-------+---+---+
+-              //   |       |   |   |
+-              //   |   P------>P'--+
+               //   |       | P*|   |
++              //   |   P-->P'--+---+
++              //   |       |   |   |
+               //   +-------+---+---+
+ 
+               // ======================================================================
+ 
+-              // {i-1,i} (and {j-1,j}, {k-1,k} in 3D) are the coarse cell's actual
+-              // two children per axis; randomly pick one combination of the 4 (2D) or
+-              // 8 (3D). The coarse center is a fine cell corner, where round-off could
+-              // tip Xtoijk's floor to either side, so look half a fine cell further.
+-              int k, j, i;
+-              swarm_d.Xtoijk(x(n) + 0.5 * coords.Dxc<1>(), y(n) + 0.5 * coords.Dxc<2>(),
+-                             z(n) + 0.5 * coords.Dxc<3>(), i, j, k);
+-
+-              const int n_children = (ndim == 3) ? 8 : 4;
+-              const int chosen_cell =
+-                  static_cast<int>(n_children * TracerRoll(rng_seed, k_population, id(n),
+-                                                           ncycle, kRollChild));
+-
+-              // Decode chosen_cell bits: 0 keeps the floored index, 1 steps back one.
+-              int di = (chosen_cell & 1) ? 0 : -1;
+-              int dj = (chosen_cell & 2) ? 0 : -1;
+-
+-              x(n) = coords.Xc<1>(i + di);
+-              y(n) = coords.Xc<2>(j + dj);
+-              if (ndim == 3) {
+-                int dk = (chosen_cell & 4) ? 0 : -1;
+-                z(n) = coords.Xc<3>(k + dk);
++              const int chosen_cell = static_cast<int>(
++                  8 * TracerRoll(rng_seed, k_population, id(n), ncycle, kRollChild));
++              // Position in units of cells is an integer at corners
++              const auto child = [&](const Real pos, const int bit) {
++                const int corner = static_cast<int>(Kokkos::round(pos));
++                return (Kokkos::fabs(pos - corner) < 0.25)
++                           ? corner - ((chosen_cell & bit) ? 0 : 1)
++                           : static_cast<int>(Kokkos::floor(pos));
++              };
++              i = ib.s + child((x(n) - coords.Xf<1>(ib.s)) / coords.Dxc<1>(), 1);
++              if (ndim > 1) {
++                j = jb.s + child((y(n) - coords.Xf<2>(jb.s)) / coords.Dxc<2>(), 2);
++              }
++              if (ndim > 2) {
++                k = kb.s + child((z(n) - coords.Xf<3>(kb.s)) / coords.Dxc<3>(), 4);
+               }
+-
+-            } else if (particle_level > block_level) {
+-
+-              // ======================================================================
+-              // Particle P just entered a coarser level. It sits in the lower left
+-              // quarter of the coarser cell (P' position). Need to center it to the
+-              // actual coarser cell center (P* position).
+-
+-              //   +---+---+-------+
+-              //   |   |   |       |
+-              //   +---+---+   P*  |
+-              //   |   | P-->P'    |
+-              //   +---+---+-------+
+-              // ======================================================================
+-
+-              int k, j, i;
+-              swarm_d.Xtoijk(x(n), y(n), z(n), i, j, k);
+-
+-              // Recentering position to the coarser cell center
+-              x(n) = coords.Xc<1>(i);
+-              y(n) = coords.Xc<2>(j);
+-              z(n) = coords.Xc<3>(k);
+             }
++
++            x(n) = coords.Xc<1>(i);
++            y(n) = coords.Xc<2>(j);
++            z(n) = coords.Xc<3>(k);
+           }
+         });
+   }
+diff --git a/src/particles/tracers/tracers.hpp b/src/particles/tracers/tracers.hpp
+index b22612c8..bcd58e8b 100644
+--- a/src/particles/tracers/tracers.hpp
++++ b/src/particles/tracers/tracers.hpp
+@@ -25,8 +25,6 @@
+ #include <functional>
+ #include <memory>
+ 
+-#include "Kokkos_Random.hpp"
+-
+ #include <parthenon/driver.hpp>
+ #include <parthenon/package.hpp>
+ 
+@@ -38,8 +36,6 @@ using namespace parthenon::driver::prelude;
+ using namespace parthenon::package::prelude;
+ using parthenon::Coordinates_t;
+ 
+-using RNGPool = Kokkos::Random_XorShift64_Pool<>;
+-
+ namespace Tracers {
+ 
+ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin);
+@@ -58,8 +54,9 @@ struct TracerDerivatives {
+   Real tens_B[3] = {0.0, 0.0, 0.0};
+ };
+ 
+-// Adds w times the requested diagnostics of cell (k, j, i). In 2D the z-derivatives are
+-// zero, while the out-of-plane vz and Bz still enter the in-plane ones. The tension
++// Adds w times the requested diagnostics of cell (k, j, i). Derivatives along inactive
++// directions are zero, while the vector components along them (e.g. vz and Bz in 2D)
++// still enter the derivatives along the active ones. The tension
+ // uses this cell's B. Needs prim in two ghost layers when called on the first one.
+ template <typename Pack>
+ KOKKOS_INLINE_FUNCTION void AddCellDerivatives(const Pack &prim, const int b, const int k,
+@@ -71,7 +68,9 @@ KOKKOS_INLINE_FUNCTION void AddCellDerivatives(const Pack &prim, const int b, co
+     if (dir == 0) {
+       return (prim(b, v, k, j, i + 1) - prim(b, v, k, j, i - 1)) / (2.0 * dx[0]);
+     } else if (dir == 1) {
+-      return (prim(b, v, k, j + 1, i) - prim(b, v, k, j - 1, i)) / (2.0 * dx[1]);
++      return (ndim > 1)
++                 ? (prim(b, v, k, j + 1, i) - prim(b, v, k, j - 1, i)) / (2.0 * dx[1])
++                 : 0.0;
+     }
+     return (ndim == 3)
+                ? (prim(b, v, k + 1, j, i) - prim(b, v, k - 1, j, i)) / (2.0 * dx[2])
+@@ -111,7 +110,8 @@ KOKKOS_INLINE_FUNCTION void AddCellDerivatives(const Pack &prim, const int b, co
+              prim(b, IB3, kk, jj, ii) * prim(b, IB3, kk, jj, ii);
+     };
+     d.grad_B2[0] += w * ((b2(k, j, i + 1) - b2(k, j, i - 1)) / (2.0 * dx[0]));
+-    d.grad_B2[1] += w * ((b2(k, j + 1, i) - b2(k, j - 1, i)) / (2.0 * dx[1]));
++    d.grad_B2[1] +=
++        w * ((ndim > 1) ? (b2(k, j + 1, i) - b2(k, j - 1, i)) / (2.0 * dx[1]) : 0.0);
+     d.grad_B2[2] +=
+         w * ((ndim == 3) ? (b2(k + 1, j, i) - b2(k - 1, j, i)) / (2.0 * dx[2]) : 0.0);
+ 
+diff --git a/src/pgen/advection.cpp b/src/pgen/advection.cpp
+index a59442d0..b209b49d 100644
+--- a/src/pgen/advection.cpp
++++ b/src/pgen/advection.cpp
+@@ -56,13 +56,18 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   const auto vy = pin->GetOrAddReal("problem/advection", "vy", 0.0);
+   const auto vz = pin->GetOrAddReal("problem/advection", "vz", 0.0);
+ 
+-  const auto vmag = std::sqrt(vx * vx + vy * vy + vz * vz) + TINY_NUMBER;
+-  const auto diag = std::sqrt(x1size * x1size + x2size * x2size + x3size * x3size);
++  // Longest crossing time along any coordinate direction, i.e., the period if the flow is
++  // along an axis or a (face or space) diagonal.
++  Real period = 0.0;
++  if (vx != 0.0) period = std::max(period, x1size / std::abs(vx));
++  if (vy != 0.0) period = std::max(period, x2size / std::abs(vy));
++  if (vz != 0.0) period = std::max(period, x3size / std::abs(vz));
++  if (period == 0.0) return; // static setup, keep tlim
+ 
+   // TODO(pgrete) see how to get access to the SimTime object outside the driver
+   // reinterpret tlim as the number of orbital periods
+   Real tlim = pin->GetReal("parthenon/time", "tlim");
+-  Real ntlim = diag / vmag * tlim;
++  Real ntlim = period * tlim;
+   tlim = ntlim;
+   pin->SetReal("parthenon/time", "tlim", ntlim);
+ }
+diff --git a/src/pgen/blast.cpp b/src/pgen/blast.cpp
+index 4d50067e..3c154867 100644
+--- a/src/pgen/blast.cpp
++++ b/src/pgen/blast.cpp
+@@ -65,6 +65,7 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+     std::string line;
+ 
+     getline(infile, line); // version line
++    PARTHENON_REQUIRE(line == "P4", "Only binary PBM (P4) images are supported.");
+     getline(infile, line); // comment line
+ 
+     // Read width and height.
+@@ -78,13 +79,14 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+     char c;
+     int img_i = 0;
+     int img_j = img_nx2 - 1;
+-    while (infile.get(c)) {
++    while (img_j >= 0 && infile.get(c)) {
+       for (int i = 7; i >= 0; i--) {
+         image_data(img_j, img_i) = ((c >> i) & 1);
+         img_i++;
+         if (img_i == img_nx1) {
+           img_j--;
+           img_i = 0;
++          break; // rows are padded to full bytes
+         }
+       }
+     }
+@@ -129,7 +131,7 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+   Real da = pin->GetOrAddReal("problem/blast", "density_ambient", 1.0);
+   Real prat = pin->GetReal("problem/blast", "pressure_ratio");
+   Real drat = pin->GetOrAddReal("problem/blast", "density_ratio", 1.0);
+-  Real gamma = pin->GetOrAddReal("hydro", "gamma", 5 / 3);
++  Real gamma = pin->GetReal("hydro", "gamma");
+   Real gm1 = gamma - 1.0;
+ 
+   // get coordinates of center of blast, and convert to Cartesian if necessary
+@@ -159,12 +161,15 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+         Real rad = std::sqrt(SQR(x - x0) + SQR(y - y0) + SQR(z - z0));
+ 
+         if (use_input_image) {
+-          auto x_idx = std::distance(
+-              image_x.begin(),
+-              std::upper_bound(image_x.begin(), image_x.end(), coords.Xc<1>(i)));
+-          auto y_idx = std::distance(
+-              image_y.begin(),
+-              std::upper_bound(image_y.begin(), image_y.end(), coords.Xc<2>(j)));
++          // image_{x,y} hold the (uniformly spaced) pixel centers
++          auto pixel = [](const std::vector<Real> &centers, const Real pos) {
++            const int n = static_cast<int>(centers.size());
++            const Real size = n > 1 ? centers[1] - centers[0] : 1.0;
++            const int idx = static_cast<int>(std::floor((pos - centers[0]) / size + 0.5));
++            return std::clamp(idx, 0, n - 1);
++          };
++          const int x_idx = pixel(image_x, coords.Xc<1>(i));
++          const int y_idx = pixel(image_y, coords.Xc<2>(j));
+ 
+           if (image_data(y_idx, x_idx) != 0) {
+             den = drat * da;
+diff --git a/src/pgen/cloud.cpp b/src/pgen/cloud.cpp
+index 8cfee805..86dbf9e4 100644
+--- a/src/pgen/cloud.cpp
++++ b/src/pgen/cloud.cpp
+@@ -117,11 +117,17 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+     Real tlim_orig = pin->GetReal("parthenon/time", "tlim");
+     Real tlim_rescaled = tlim_orig * t_cc;
+     // rescale sim time limit
++    // Parameters are removed first because ParameterInput writes the original string from
++    // the input file to restart files for parameters that are only updated.
++    pin->RemoveParameter("parthenon/time", "tlim");
+     pin->SetReal("parthenon/time", "tlim", tlim_rescaled);
+     // rescale dt of each output block
+     auto blocks = pin->GetBlockNamesWithPrefix("parthenon/output");
+     for (const auto &block_name : blocks) {
++      // outputs may also be controlled by cycle ("dn") rather than by time
++      if (!pin->DoesParameterExist(block_name, "dt")) continue;
+       auto dt = pin->GetReal(block_name, "dt");
++      pin->RemoveParameter(block_name, "dt");
+       pin->SetReal(block_name, "dt", dt * t_cc);
+     }
+ 
+@@ -131,6 +137,7 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+         << "## Simulation will now run for " << tlim_rescaled
+         << " [code_time] corresponding to " << tlim_orig << " [t_cc]." << std::endl;
+     // Now disable rescaling of times so that this is done only once and not for restarts
++    pin->RemoveParameter("problem/cloud", "rescale_code_time_to_tcc");
+     pin->SetBoolean("problem/cloud", "rescale_code_time_to_tcc", false);
+   }
+   if (parthenon::Globals::my_rank == 0) {
+@@ -258,10 +265,14 @@ parthenon::AmrTag ProblemCheckRefinementBlock(MeshBlockData<Real> *mbd) {
+ 
+   auto hydro_pkg = pmb->packages.Get("Hydro");
+   const auto nhydro = hydro_pkg->Param<int>("nhydro");
++  PARTHENON_REQUIRE_THROWS(
++      hydro_pkg->Param<int>("nscalars") > 0,
++      "refinement/type=user for the cloud problem generator requires "
++      "hydro/nscalars > 0.");
+ 
+   Real maxscalar = 0.0;
+   pmb->par_reduce(
+-      "cloud refinement", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e + 1,
++      "cloud refinement", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+       KOKKOS_LAMBDA(const int k, const int j, const int i, Real &lmaxscalar) {
+         // scalar is first variable after hydro vars
+         lmaxscalar = std::max(lmaxscalar, w(nhydro, k, j, i));
+diff --git a/src/pgen/cluster.cpp b/src/pgen/cluster.cpp
+index 2fc7a65d..3ad39387 100644
+--- a/src/pgen/cluster.cpp
++++ b/src/pgen/cluster.cpp
+@@ -181,7 +181,7 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *hyd
+ 
+   // Include gravity as a source term during evolution
+   const bool gravity_srcterm =
+-      pin->GetBoolean("problem/cluster/gravity", "gravity_srcterm");
++      pin->GetOrAddBoolean("problem/cluster/gravity", "gravity_srcterm", true);
+   hydro_pkg->AddParam<>("gravity_srcterm", gravity_srcterm);
+ 
+   /************************************************************
+@@ -618,7 +618,7 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
+ 
+               const Real m_cross_r_x = my * z - mz * y;
+               const Real m_cross_r_y = mz * x - mx * z;
+-              const Real m_cross_r_z = mx * y - mx * y;
++              const Real m_cross_r_z = mx * y - my * x;
+ 
+               A(0, k, j, i) += m_cross_r_x / (4 * M_PI * r3);
+               A(1, k, j, i) += m_cross_r_y / (4 * M_PI * r3);
+diff --git a/src/pgen/cluster/agn_feedback.cpp b/src/pgen/cluster/agn_feedback.cpp
+index 6c8247ca..f6b346e0 100644
+--- a/src/pgen/cluster/agn_feedback.cpp
++++ b/src/pgen/cluster/agn_feedback.cpp
+@@ -132,11 +132,13 @@ AGNFeedback::AGNFeedback(parthenon::ParameterInput *pin,
+     kinetic_jet_temperature_ = mbar_gm1_over_kb * kinetic_jet_e_;
+   }
+ 
+-  // Verify all equations are satified. NAN's here should give failures
++  // Verify all equations are satified. NAN's here should give failures. The comparison is
++  // done relative to the available specific energy as v_jet and e_jet are generally not
++  // recovered exactly from each other in floating point arithmetic.
++  const Real jet_e_tot = efficiency_ * SQR(units.speed_of_light());
+   PARTHENON_REQUIRE(
+-      fabs(kinetic_jet_velocity_ - sqrt(2 * (efficiency_ * SQR(units.speed_of_light()) -
+-                                             (1 - efficiency_) * kinetic_jet_e_))) <
+-          10 * std::numeric_limits<Real>::epsilon(),
++      fabs(0.5 * SQR(kinetic_jet_velocity_) + (1 - efficiency_) * kinetic_jet_e_ -
++           jet_e_tot) <= 1e-8 * jet_e_tot,
+       "Specified kinetic jet velocity and temperature are incompatible with mass to "
+       "energy conversion efficiency. Either the specified velocity, temperature, or "
+       "efficiency are incompatible");
+@@ -373,10 +375,12 @@ void AGNFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+             if (enable_tracer) {
+               cons(nhydro, k, j, i) = 1.0 * cons(IDN, k, j, i);
+             }
+-
+-            eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+           }
+ 
++          // Update prim (used by the following ceilings) as cons already contains the
++          // flux divergence and thermal feedback
++          eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
++
+           // Apply velocity ceiling
+           const Real v2 =
+               SQR(prim(IV1, k, j, i)) + SQR(prim(IV2, k, j, i)) + SQR(prim(IV3, k, j, i));
+diff --git a/src/pgen/cluster/agn_triggering.cpp b/src/pgen/cluster/agn_triggering.cpp
+index c57b405f..e484020d 100644
+--- a/src/pgen/cluster/agn_triggering.cpp
++++ b/src/pgen/cluster/agn_triggering.cpp
+@@ -76,7 +76,17 @@ AGNTriggering::AGNTriggering(parthenon::ParameterInput *pin,
+   const parthenon::Real mu =
+       1 / (He_mass_fraction * 3. / 4. + (1 - He_mass_fraction) * 2);
+ 
+-  mean_molecular_mass_ = mu * units.atomic_mass_unit();
++  mean_molecular_mass_ = mu * units.mh();
++
++  PARTHENON_REQUIRE_THROWS(triggering_mode_ == AGNTriggeringMode::NONE ||
++                               accretion_radius_ > 0.0,
++                           "AGN triggering requires a positive accretion_radius.");
++  PARTHENON_REQUIRE_THROWS(triggering_mode_ != AGNTriggeringMode::COLD_GAS ||
++                               cold_t_acc_ > 0.0,
++                           "COLD_GAS triggering requires a positive cold_t_acc.");
++  PARTHENON_REQUIRE_THROWS(triggering_mode_ != AGNTriggeringMode::BOOTH_SCHAYE ||
++                               bondi_n0_ > 0.0,
++                           "BOOTH_SCHAYE triggering requires a positive bondi_n0.");
+ 
+   if (triggering_mode_ == AGNTriggeringMode::NONE) {
+     hydro_pkg->AddParam<bool>("agn_triggering_reduce_accretion_rate", false);
+@@ -188,6 +198,10 @@ void AGNTriggering::ReduceColdMass(parthenon::Real &cold_mass,
+             if (remove_accreted_mass) {
+               AddDensityToConsAtFixedVelTemp(cell_delta_rho, cons, prim, eos.GetGamma(),
+                                              k, j, i);
++              // Remove passive scalars at fixed concentration
++              for (int n = nhydro; n < nhydro + nscalars; ++n) {
++                cons(n, k, j, i) += cell_delta_rho * prim(n, k, j, i);
++              }
+               // Update the Primitives
+               eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+             }
+@@ -308,6 +322,10 @@ void AGNTriggering::RemoveBondiAccretedGas(parthenon::MeshData<parthenon::Real>
+ 
+           AddDensityToConsAtFixedVelTemp(cell_delta_rho, cons, prim, eos.GetGamma(), k, j,
+                                          i);
++          // Remove passive scalars at fixed concentration
++          for (int n = nhydro; n < nhydro + nscalars; ++n) {
++            cons(n, k, j, i) += cell_delta_rho * prim(n, k, j, i);
++          }
+ 
+           // Update the Primitives
+           eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+@@ -331,6 +349,11 @@ AGNTriggering::GetAccretionRate(parthenon::StateDescriptor *hydro_pkg) const {
+     // Test the Bondi-like triggering methods
+     auto units = hydro_pkg->Param<Units>("units");
+     const Real total_mass = hydro_pkg->Param<Real>("agn_triggering_total_mass");
++    if (total_mass == 0) {
++      // No reduction done yet (e.g., for the initial history output) or no gas found
++      // within the accretion radius
++      return 0;
++    }
+     const Real mean_mass_weighted_density =
+         hydro_pkg->Param<Real>("agn_triggering_mass_weighted_density") / total_mass;
+     const Real mean_mass_weighted_velocity =
+@@ -488,8 +511,10 @@ AGNTriggeringFinalizeTriggering(parthenon::MeshData<parthenon::Real> *md,
+   auto hydro_pkg = md->GetBlockData(0)->GetBlockPointer()->packages.Get("Hydro");
+   const auto &agn_triggering = hydro_pkg->Param<AGNTriggering>("agn_triggering");
+ 
+-  // Append quantities to file if applicable
+-  if (agn_triggering.write_to_file_ && parthenon::Globals::my_rank == 0) {
++  // Append quantities to file if applicable (only once per cycle even if there are
++  // multiple partitions on this rank)
++  if (agn_triggering.write_to_file_ && parthenon::Globals::my_rank == 0 &&
++      md->GetBlockData(0)->GetBlockPointer()->lid == 0) {
+     std::ofstream triggering_file;
+     triggering_file.open(agn_triggering.triggering_filename_, std::ofstream::app);
+ 
+diff --git a/src/pgen/cluster/cluster_clips.cpp b/src/pgen/cluster/cluster_clips.cpp
+index 2a3c34b5..d138977f 100644
+--- a/src/pgen/cluster/cluster_clips.cpp
++++ b/src/pgen/cluster/cluster_clips.cpp
+@@ -98,7 +98,8 @@ void ApplyClusterClips(MeshData<Real> *md, const parthenon::SimTime & /*tm*/,
+               if (rho < dfloor) {
+                 added_dfloor_mass_team += (dfloor - rho) * coords.CellVolume(k, j, i);
+                 cons(IDN, k, j, i) = dfloor;
+-                prim(IDN, k, j, i) = dfloor;
++                // Momentum and total energy are unchanged so velocity and pressure change
++                eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+               }
+             }
+ 
+@@ -134,10 +135,10 @@ void ApplyClusterClips(MeshData<Real> *md, const parthenon::SimTime & /*tm*/,
+ 
+               if (va2 > vAceil2) {
+                 // Increase the density to match the alfven velocity ceiling
+-                const Real rho_new = std::sqrt(B2 / vAceil2);
++                const Real rho_new = B2 / vAceil2;
+                 added_vAceil_mass_team += (rho_new - rho) * coords.CellVolume(k, j, i);
+                 cons(IDN, k, j, i) = rho_new;
+-                prim(IDN, k, j, i) = rho_new;
++                eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+               }
+             }
+ 
+diff --git a/src/pgen/cluster/cluster_gravity.hpp b/src/pgen/cluster/cluster_gravity.hpp
+index 71055e04..f18ded71 100644
+--- a/src/pgen/cluster/cluster_gravity.hpp
++++ b/src/pgen/cluster/cluster_gravity.hpp
+@@ -145,6 +145,7 @@ class ClusterGravity {
+         pin->GetOrAddReal("problem/cluster/gravity", "c_nfw", 6.81);
+     r_nfw_s_ = calc_R_nfw_s(rho_crit, M_nfw_200, c_nfw);
+     g_const_nfw_ = calc_g_const_nfw(units.gravitational_constant(), M_nfw_200, c_nfw);
++    rho_const_nfw_ = calc_rho_const_nfw(units.gravitational_constant(), M_nfw_200, c_nfw);
+ 
+     // Initialize the BCG Profile
+     alpha_bcg_s_ = pin->GetOrAddReal("problem/cluster/gravity", "alpha_bcg_s", 0.1);
+@@ -154,6 +155,8 @@ class ClusterGravity {
+     r_bcg_s_ = pin->GetOrAddReal("problem/cluster/gravity", "r_bcg_s", 4 * units.kpc());
+     g_const_bcg_ = calc_g_const_bcg(units.gravitational_constant(), which_bcg_g_, M_bcg_s,
+                                     r_bcg_s_, alpha_bcg_s_, beta_bcg_s_);
++    rho_const_bcg_ = calc_rho_const_bcg(units.gravitational_constant(), which_bcg_g_,
++                                        M_bcg_s, r_bcg_s_, alpha_bcg_s_, beta_bcg_s_);
+ 
+     const parthenon::Real m_smbh =
+         pin->GetOrAddReal("problem/cluster/gravity", "m_smbh", 3.4e8 * units.msun());
+diff --git a/src/pgen/cluster/cluster_reductions.cpp b/src/pgen/cluster/cluster_reductions.cpp
+index 75a3272c..36f027d8 100644
+--- a/src/pgen/cluster/cluster_reductions.cpp
++++ b/src/pgen/cluster/cluster_reductions.cpp
+@@ -87,13 +87,16 @@ parthenon::Real LocalReduceAGNExtent(parthenon::MeshData<parthenon::Real> *md) {
+ 
+         const auto r2 = SQR(coords.Xc<1>(k, j, i)) + SQR(coords.Xc<2>(k, j, i)) +
+                         SQR(coords.Xc<3>(k, j, i));
+-        if (cons(nhydro, k, j, i) / cons(IDN, k, j, i) > tracer_thresh && r2 > max_r2) {
++        if (cons(nhydro, k, j, i) / cons(IDN, k, j, i) > tracer_thresh &&
++            r2 > max_r2_team) {
+           max_r2_team = r2;
+         }
+       },
+       Kokkos::Max<Real>(max_r2));
+ 
+-  return std::sqrt(max_r2);
++  // The reduction yields the identity of Max (a negative number) if no cell is above the
++  // threshold
++  return std::sqrt(std::max(max_r2, static_cast<Real>(0.0)));
+ }
+ 
+ } // namespace cluster
+diff --git a/src/pgen/cluster/hydrostatic_equilibrium_sphere.cpp b/src/pgen/cluster/hydrostatic_equilibrium_sphere.cpp
+index b4e677e1..f6b612e6 100644
+--- a/src/pgen/cluster/hydrostatic_equilibrium_sphere.cpp
++++ b/src/pgen/cluster/hydrostatic_equilibrium_sphere.cpp
+@@ -52,7 +52,7 @@ HydrostaticEquilibriumSphere<GravitationalField, EntropyProfile>::
+   r_fix_ = pin->GetOrAddReal("problem/cluster/hydrostatic_equilibrium", "r_fix",
+                              1953.9724519818478 * units.kpc());
+   rho_fix_ = pin->GetOrAddReal("problem/cluster/hydrostatic_equilibrium", "rho_fix",
+-                               8.607065015897638e-30 * units.g() / pow(units.kpc(), 3));
++                               8.607065015897638e-30 * units.g_cm3());
+ 
+   r_sampling_ =
+       pin->GetOrAddReal("problem/cluster/hydrostatic_equilibrium", "r_sampling", 4.0);
+diff --git a/src/pgen/cluster/magnetic_tower.cpp b/src/pgen/cluster/magnetic_tower.cpp
+index a2be10f3..4bd76f7b 100644
+--- a/src/pgen/cluster/magnetic_tower.cpp
++++ b/src/pgen/cluster/magnetic_tower.cpp
+@@ -43,7 +43,6 @@ void MagneticTower::AddSrcTerm(parthenon::Real field_to_add, parthenon::Real mas
+   }
+ 
+   // Grab some necessary variables
+-  const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
+   const auto &cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
+   const auto &A_pack = md->PackVariables(std::vector<std::string>{"magnetic_tower_A"});
+ 
+@@ -102,7 +101,6 @@ void MagneticTower::AddSrcTerm(parthenon::Real field_to_add, parthenon::Real mas
+       parthenon::DevExecSpace(), 0, cons_pack.GetDim(5) - 1, kb.s, kb.e, jb.s, jb.e, ib.s,
+       ib.e, KOKKOS_LAMBDA(const int &b, const int &k, const int &j, const int &i) {
+         auto &cons = cons_pack(b);
+-        auto &prim = prim_pack(b);
+         auto &A = A_pack(b);
+         const auto &coords = cons_pack.GetCoords(b);
+ 
+@@ -117,17 +115,18 @@ void MagneticTower::AddSrcTerm(parthenon::Real field_to_add, parthenon::Real mas
+             (A(1, k, j, i + 1) - A(1, k, j, i - 1)) / coords.Dxc<1>(i) / 2.0 -
+             (A(0, k, j + 1, i) - A(0, k, j - 1, i)) / coords.Dxc<2>(j) / 2.0;
+ 
++        // Add the magnetic field energy given the existing field in cons (as prim is not
++        // necessarily in sync with cons at this point)
++        // dE_B = 1/2*( 2*dt*B_old*B_new + dt**2*B_new**2)
++        cons(IEN, k, j, i) += cons(IB1, k, j, i) * b_x + cons(IB2, k, j, i) * b_y +
++                              cons(IB3, k, j, i) * b_z +
++                              0.5 * (b_x * b_x + b_y * b_y + b_z * b_z);
++
+         // Add the magnetic field to the conserved variables
+         cons(IB1, k, j, i) += b_x;
+         cons(IB2, k, j, i) += b_y;
+         cons(IB3, k, j, i) += b_z;
+ 
+-        // Add the magnetic field energy given the existing field in prim
+-        // dE_B = 1/2*( 2*dt*B_old*B_new + dt**2*B_new**2)
+-        cons(IEN, k, j, i) += prim(IB1, k, j, i) * b_x + prim(IB2, k, j, i) * b_y +
+-                              prim(IB3, k, j, i) * b_z +
+-                              0.5 * (b_x * b_x + b_y * b_y + b_z * b_z);
+-
+         // Add density
+         const auto cell_delta_rho =
+             density_to_add > 0.0
+@@ -181,10 +180,27 @@ void MagneticTower::ReducePowerContribs(parthenon::Real &linear_contrib,
+ 
+         const Real cell_volume = coords.CellVolume(k, j, i);
+ 
+-        // Compute the magnetic field at cell centers directly
+-        Real b_x, b_y, b_z;
+-        mt.FieldInSimCart(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k), b_x, b_y,
+-                          b_z);
++        // Compute the magnetic field from the same discrete curl of the potential that is
++        // used in AddSrcTerm() so that the scaling matches the energy actually injected.
++        // The analytic field differs from it by the truncation error, which is O(1) at
++        // the edges of a donut that is not aligned with the grid.
++        auto potential = [&](const int kk, const int jj, const int ii, Real(&a)[3]) {
++          mt.PotentialInSimCart(coords.Xc<1>(ii), coords.Xc<2>(jj), coords.Xc<3>(kk),
++                                a[0], a[1], a[2]);
++        };
++        Real a_im[3], a_ip[3], a_jm[3], a_jp[3], a_km[3], a_kp[3];
++        potential(k, j, i - 1, a_im);
++        potential(k, j, i + 1, a_ip);
++        potential(k, j - 1, i, a_jm);
++        potential(k, j + 1, i, a_jp);
++        potential(k - 1, j, i, a_km);
++        potential(k + 1, j, i, a_kp);
++        const Real b_x = (a_jp[2] - a_jm[2]) / coords.Dxc<2>(j) / 2.0 -
++                         (a_kp[1] - a_km[1]) / coords.Dxc<3>(k) / 2.0;
++        const Real b_y = (a_kp[0] - a_km[0]) / coords.Dxc<3>(k) / 2.0 -
++                         (a_ip[2] - a_im[2]) / coords.Dxc<1>(i) / 2.0;
++        const Real b_z = (a_ip[1] - a_im[1]) / coords.Dxc<1>(i) / 2.0 -
++                         (a_jp[0] - a_jm[0]) / coords.Dxc<2>(j) / 2.0;
+ 
+         // increases B**2 by 2*B0*Bnew + dt**2*Bnew**2)
+         llinear_contrib_red += (prim(IB1, k, j, i) * b_x + prim(IB2, k, j, i) * b_y +
+@@ -245,7 +261,7 @@ void MagneticTower::FixedFieldSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+ 
+   auto hydro_pkg = md->GetBlockData(0)->GetBlockPointer()->packages.Get("Hydro");
+ 
+-  if (fixed_field_rate_ != 0) {
++  if (fixed_field_rate_ != 0 || fixed_mass_rate_ != 0) {
+     AddSrcTerm(fixed_field_rate_ * beta_dt, fixed_mass_rate_ * beta_dt, md, tm);
+   }
+ }
+diff --git a/src/pgen/cluster/snia_feedback.cpp b/src/pgen/cluster/snia_feedback.cpp
+index 7106f8ae..ffb541dc 100644
+--- a/src/pgen/cluster/snia_feedback.cpp
++++ b/src/pgen/cluster/snia_feedback.cpp
+@@ -42,7 +42,9 @@ SNIAFeedback::SNIAFeedback(parthenon::ParameterInput *pin,
+   bcg_gravity_.include_nfw_g_ = false;
+   bcg_gravity_.include_smbh_g_ = false;
+ 
+-  PARTHENON_REQUIRE(disabled_ || bcg_gravity_.which_bcg_g_ != BCG::NONE,
++  PARTHENON_REQUIRE(disabled_ ||
++                        (power_per_bcg_mass_ == 0 && mass_rate_per_bcg_mass_ == 0) ||
++                        bcg_gravity_.which_bcg_g_ != BCG::NONE,
+                     "BCG must be defined for SNIA Feedback to be enabled");
+   hydro_pkg->AddParam<SNIAFeedback>("snia_feedback", *this);
+ }
+diff --git a/src/pgen/cluster/stellar_feedback.cpp b/src/pgen/cluster/stellar_feedback.cpp
+index c2891cbb..0d08f38a 100644
+--- a/src/pgen/cluster/stellar_feedback.cpp
++++ b/src/pgen/cluster/stellar_feedback.cpp
+@@ -141,8 +141,12 @@ void StellarFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+           return;
+         }
+ 
+-        auto number_density = prim(IDN, k, j, i) / mbar;
+-        if (number_density < number_density_threshold) {
++        // Primitives are not in sync with the updated conserved variables at this point
++        eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
++
++        // Compare mass densities (rather than number densities) so that `cell_delta_rho`
++        // below is guaranteed to be negative.
++        if (prim(IDN, k, j, i) <= number_density_threshold * mbar) {
+           return;
+         }
+ 
+@@ -158,6 +162,10 @@ void StellarFeedback::FeedbackSrcTerm(parthenon::MeshData<parthenon::Real> *md,
+         // First remove density at fixed temperature
+         AddDensityToConsAtFixedVelTemp(cell_delta_rho, cons, prim, eos.GetGamma(), k, j,
+                                        i);
++        // and passive scalars at fixed concentration
++        for (int n = nhydro; n < nhydro + nscalars; ++n) {
++          cons(n, k, j, i) += cell_delta_rho * prim(n, k, j, i);
++        }
+         //  Then add thermal energy
+         const auto cell_delta_energy_density = -mass_to_energy * cell_delta_rho;
+         PARTHENON_REQUIRE(
+diff --git a/src/pgen/cpaw.cpp b/src/pgen/cpaw.cpp
+index 27410460..af7d6475 100644
+--- a/src/pgen/cpaw.cpp
++++ b/src/pgen/cpaw.cpp
+@@ -83,13 +83,17 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2size = x2max - x2min;
+   Real x3size = x3max - x3min;
+ 
++  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
++  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
++
+   // User should never input -999.9 in angles
+-  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = std::atan(x1size / x2size);
++  // No rotation out of the grid plane (2D) or axis (1D), respectively.
++  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = f2 ? std::atan(x1size / x2size) : 0.0;
+   sin_a3 = std::sin(ang_3);
+   cos_a3 = std::cos(ang_3);
+ 
+   if (ang_2 == static_cast<Real>(-999.9))
+-    ang_2 = std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size);
++    ang_2 = f3 ? std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size) : 0.0;
+   sin_a2 = std::sin(ang_2);
+   cos_a2 = std::cos(ang_2);
+ 
+@@ -99,8 +103,6 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+ 
+   // For lambda choose the smaller of the 3
+   lambda = x1;
+-  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
+-  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
+   if (f2 && ang_3 != 0.0) lambda = std::min(lambda, x2);
+   if (f3 && ang_2 != 0.0) lambda = std::min(lambda, x3);
+ 
+@@ -141,13 +143,15 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+     for (int k = kb.s; k <= kb.e; k++) {
+       for (int j = jb.s; j <= jb.e; j++) {
+         for (int i = ib.s; i <= ib.e; i++) {
++          // Weight l1 error by cell volume
++          const Real vol = pmb->coords.CellVolume(k, j, i);
+           Real x =
+               cos_a2 * (pmb->coords.Xc<1>(i) * cos_a3 + pmb->coords.Xc<2>(j) * sin_a3) +
+               pmb->coords.Xc<3>(k) * sin_a2;
+           Real sn = std::sin(k_par * x);
+           Real cs = fac * std::cos(k_par * x);
+ 
+-          err[IDN] += std::abs(den - u(IDN, k, j, i));
++          err[IDN] += std::abs(den - u(IDN, k, j, i)) * vol;
+ 
+           Real mx = den * v_par;
+           Real my = -fac * den * v_perp * sn;
+@@ -155,9 +159,9 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+           Real m1 = mx * cos_a2 * cos_a3 - my * sin_a3 - mz * sin_a2 * cos_a3;
+           Real m2 = mx * cos_a2 * sin_a3 + my * cos_a3 - mz * sin_a2 * sin_a3;
+           Real m3 = mx * sin_a2 + mz * cos_a2;
+-          err[IM1] += std::abs(m1 - u(IM1, k, j, i));
+-          err[IM2] += std::abs(m2 - u(IM2, k, j, i));
+-          err[IM3] += std::abs(m3 - u(IM3, k, j, i));
++          err[IM1] += std::abs(m1 - u(IM1, k, j, i)) * vol;
++          err[IM2] += std::abs(m2 - u(IM2, k, j, i)) * vol;
++          err[IM3] += std::abs(m3 - u(IM3, k, j, i)) * vol;
+ 
+           Real bx = b_par;
+           Real by = b_perp * sn;
+@@ -165,21 +169,37 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+           Real b1 = bx * cos_a2 * cos_a3 - by * sin_a3 - bz * sin_a2 * cos_a3;
+           Real b2 = bx * cos_a2 * sin_a3 + by * cos_a3 - bz * sin_a2 * sin_a3;
+           Real b3 = bx * sin_a2 + bz * cos_a2;
+-          err[IB1] += std::abs(b1 - u(IB1, k, j, i));
+-          err[IB2] += std::abs(b2 - u(IB2, k, j, i));
+-          err[IB3] += std::abs(b3 - u(IB3, k, j, i));
++          err[IB1] += std::abs(b1 - u(IB1, k, j, i)) * vol;
++          err[IB2] += std::abs(b2 - u(IB2, k, j, i)) * vol;
++          err[IB3] += std::abs(b3 - u(IB3, k, j, i)) * vol;
+ 
+           Real e0 = pres / gm1 + 0.5 * (m1 * m1 + m2 * m2 + m3 * m3) / den +
+                     0.5 * (b1 * b1 + b2 * b2 + b3 * b3);
+-          err[IEN] += std::abs(e0 - u(IEN, k, j, i));
++          err[IEN] += std::abs(e0 - u(IEN, k, j, i)) * vol;
+         }
+       }
+     }
+   }
+ 
+-  // normalize errors by number of cells, compute RMS
++#ifdef MPI_PARALLEL
++  if (parthenon::Globals::my_rank == 0) {
++    MPI_Reduce(MPI_IN_PLACE, err, NGLMMHD, MPI_PARTHENON_REAL, MPI_SUM, 0,
++               MPI_COMM_WORLD);
++  } else {
++    MPI_Reduce(err, err, NGLMMHD, MPI_PARTHENON_REAL, MPI_SUM, 0, MPI_COMM_WORLD);
++  }
++#endif
++
++  // only the root process outputs the data
++  if (parthenon::Globals::my_rank != 0) return;
++
++  // normalize errors by domain volume, compute RMS
++  const auto &mesh_size = mesh->mesh_size;
++  const Real domain_vol = (mesh_size.xmax(X1DIR) - mesh_size.xmin(X1DIR)) *
++                          (mesh_size.xmax(X2DIR) - mesh_size.xmin(X2DIR)) *
++                          (mesh_size.xmax(X3DIR) - mesh_size.xmin(X3DIR));
+   for (int i = 0; i < NGLMMHD; ++i) {
+-    err[i] = err[i] / static_cast<Real>(mesh->GetTotalCells());
++    err[i] /= domain_vol;
+   }
+ 
+   Real rms_err = 0.0;
+@@ -230,37 +250,25 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
+-  // nxN != ncellsN, in general. Allocate to extend through ghost zones, regardless # dim
++  PARTHENON_REQUIRE_THROWS(pmb->packages.Get("Hydro")->Param<Fluid>("fluid") ==
++                               Fluid::glmmhd,
++                           "The cpaw problem generator requires hydro/fluid=glmmhd.");
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+-  // Initialize the magnetic fields.
+-
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a1(
+-      "a1", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a2(
+-      "a2", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a3(
+-      "a3", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-
+   auto &coords = pmb->coords;
+ 
+-  // Initialize components of the vector potential
+-  for (int k = kb.s - 1; k <= kb.e + 1; k++) {
+-    for (int j = jb.s - 1; j <= jb.e + 1; j++) {
+-      for (int i = ib.s - 1; i <= ib.e + 1; i++) {
+-        a1(k, j, i) = A1(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-        a2(k, j, i) = A2(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-        a3(k, j, i) = A3(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-      }
+-    }
+-  }
++  // Components of the vector potential. Evaluated directly (rather than stored) because
++  // there are no ghost cells to hold the neighbors in the ignorable directions of 1D/2D.
++  auto a1 = [&](const int k, const int j, const int i) {
++    return A1(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
++  auto a2 = [&](const int k, const int j, const int i) {
++    return A2(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
++  auto a3 = [&](const int k, const int j, const int i) {
++    return A3(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
+ 
+   // Now initialize rest of the cell centered quantities
+   // initialize conserved variables
+diff --git a/src/pgen/diffusion.cpp b/src/pgen/diffusion.cpp
+index 269926f8..96138dcd 100644
+--- a/src/pgen/diffusion.cpp
++++ b/src/pgen/diffusion.cpp
+@@ -33,7 +33,8 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+ 
+   const auto iprob = pin->GetInteger("problem/diffusion", "iprob");
+   PARTHENON_REQUIRE_THROWS(mhd_enabled || !(iprob == 0 || iprob == 1 || iprob == 2 ||
+-                                            iprob == 10 || iprob == 20 || iprob == 40),
++                                            iprob == 10 || iprob == 20 || iprob == 21 ||
++                                            iprob == 22 || iprob == 40),
+                            "Selected iprob for diffusion pgen requires MHD enabled.")
+   Real t0 = 0.5;
+   Real diff_coeff = 0.0;
+diff --git a/src/pgen/field_loop.cpp b/src/pgen/field_loop.cpp
+index a7a2484a..d79a1a37 100644
+--- a/src/pgen/field_loop.cpp
++++ b/src/pgen/field_loop.cpp
+@@ -80,21 +80,24 @@ Real RelDivBHst(MeshData<Real> *md) {
+         Real divb =
+             (cons(IB1, k, j, i + 1) - cons(IB1, k, j, i - 1)) / coords.Dxc<1>(k, j, i) +
+             (cons(IB2, k, j + 1, i) - cons(IB2, k, j - 1, i)) / coords.Dxc<2>(k, j, i);
++        // Only include active dimensions in the length scale
++        Real len_sqr = SQR(coords.Dxc<1>(k, j, i)) + SQR(coords.Dxc<2>(k, j, i));
+         if (three_d) {
+           divb +=
+               (cons(IB3, k + 1, j, i) - cons(IB3, k - 1, j, i)) / coords.Dxc<3>(k, j, i);
++          len_sqr += SQR(coords.Dxc<3>(k, j, i));
+         }
+-        lsum += 0.5 *
+-                (std::sqrt(SQR(coords.Dxc<1>(k, j, i)) + SQR(coords.Dxc<2>(k, j, i)) +
+-                           SQR(coords.Dxc<3>(k, j, i)))) *
+-                std::abs(divb) / B0 * coords.CellVolume(k, j, i);
++        lsum +=
++            0.5 * std::sqrt(len_sqr) * std::abs(divb) / B0 * coords.CellVolume(k, j, i);
+       },
+       sum);
+ 
+   return sum;
+ }
+ 
+-void ProblemInitPackageData(ParameterInput * /*pin*/, parthenon::StateDescriptor *pkg) {
++void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg) {
++  // Set here (rather than in the ProblemGenerator) as it's also required for restarts
++  B0_ = pin->GetReal("problem/field_loop", "amp");
+   auto hst_vars = pkg->Param<parthenon::HstVar_list>(parthenon::hist_param_key);
+   hst_vars.emplace_back(parthenon::HistoryOutputVar(parthenon::UserHistoryOperation::sum,
+                                                     RelDivBHst, "UserRelDivB"));
+@@ -107,6 +110,9 @@ void ProblemInitPackageData(ParameterInput * /*pin*/, parthenon::StateDescriptor
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
++  PARTHENON_REQUIRE_THROWS(
++      pmb->packages.Get("Hydro")->Param<Fluid>("fluid") == Fluid::glmmhd,
++      "The field_loop problem generator requires hydro/fluid=glmmhd.");
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+@@ -129,7 +135,6 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+   // Read initial conditions, diffusion coefficients (if needed)
+   Real rad = pin->GetReal("problem/field_loop", "rad");
+   Real amp = pin->GetReal("problem/field_loop", "amp");
+-  B0_ = amp;
+   Real vflow = pin->GetReal("problem/field_loop", "vflow");
+   Real drat = pin->GetOrAddReal("problem/field_loop", "drat", 1.0);
+   int iprob = pin->GetInteger("problem/field_loop", "iprob");
+@@ -295,8 +300,8 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+     for (int j = jb.s; j <= jb.e; j++) {
+       for (int i = ib.s; i <= ib.e; i++) {
+         u(IDN, k, j, i) = 1.0;
+-        if ((SQR(coords.Xc<1>(i)) + SQR(coords.Xc<2>(j)) + SQR(coords.Xc<3>(k))) <
+-            rad * rad) {
++        // The vector potential is only non-zero inside the loop (for every iprob)
++        if (ax(k, j, i) != 0.0 || ay(k, j, i) != 0.0 || az(k, j, i) != 0.0) {
+           u(IDN, k, j, i) = drat;
+         }
+         u(IM1, k, j, i) = u(IDN, k, j, i) * vflow * x1size;
+diff --git a/src/pgen/kh.cpp b/src/pgen/kh.cpp
+index 20400f35..ee9ebdd4 100644
+--- a/src/pgen/kh.cpp
++++ b/src/pgen/kh.cpp
+@@ -11,7 +11,7 @@
+ //! \brief Problem generator for KH instability.
+ //!
+ //! Sets up several different problems:
+-//!   - iprob=1: slip surface with random perturbations
++//!   - iprob=1: slip surface with random perturbations (not implemented)
+ //!   - iprob=2: tanh profile, with single-mode perturbation (Frank et al. 1996)
+ //!   - iprob=3: tanh profiles for v and d, SR test problem in Beckwith & Stone (2011)
+ //!   - iprob=4: tanh profiles for v and d, "Lecoanet" test
+@@ -62,7 +62,7 @@ void ProblemGenerator(Mesh * /*pmesh*/, ParameterInput *pin, MeshData<Real> *md)
+   const auto nhydro = hydro_pkg->Param<int>("nhydro");
+   const auto nscalars = hydro_pkg->Param<int>("nscalars");
+ 
+-  //--- iprob=1. This was the classic, unresolved K-H test.
++  //--- iprob=1. This was the classic, unresolved K-H test (not implemented).
+ 
+   //--- iprob=2. Uniform density medium moving at +/-vflow seperated by a single shear
+   // layer with tanh() profile at y=0 with a single mode perturbation, reflecting BCs at
+@@ -253,7 +253,8 @@ void ProblemGenerator(Mesh * /*pmesh*/, ParameterInput *pin, MeshData<Real> *md)
+               0.5 * (SQR(u(IM1, k, j, i)) + SQR(u(IM2, k, j, i))) / u(IDN, k, j, i);
+         });
+   } else {
+-    PARTHENON_FAIL("Unknow iprob for KHI pgen.")
++    PARTHENON_FAIL(
++        "Unknown problem/kh/iprob for KHI pgen. Supported values are 2, 3, 4, and 5.")
+   }
+ }
+ 
+diff --git a/src/pgen/linear_wave.cpp b/src/pgen/linear_wave.cpp
+index 554d7da8..7fe66a86 100644
+--- a/src/pgen/linear_wave.cpp
++++ b/src/pgen/linear_wave.cpp
+@@ -72,6 +72,8 @@ Real MaxV2(MeshBlock *pmb, int iout);
+ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   // read global parameters
+   wave_flag = pin->GetInteger("problem/linear_wave", "wave_flag");
++  PARTHENON_REQUIRE_THROWS(wave_flag >= 0 && wave_flag < NWAVE,
++                           "problem/linear_wave/wave_flag is out of range.");
+   amp = pin->GetReal("problem/linear_wave", "amp");
+   vflow = pin->GetOrAddReal("problem/linear_wave", "vflow", 0.0);
+   ang_2 = pin->GetOrAddReal("problem/linear_wave", "ang_2", -999.9);
+@@ -102,8 +104,12 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2size = x2max - x2min;
+   Real x3size = x3max - x3min;
+ 
++  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
++  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
++
+   // User should never input -999.9 in angles
+-  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = std::atan(x1size / x2size);
++  // No rotation out of the grid plane (2D) or axis (1D), respectively.
++  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = f2 ? std::atan(x1size / x2size) : 0.0;
+   sin_a3 = std::sin(ang_3);
+   cos_a3 = std::cos(ang_3);
+ 
+@@ -115,7 +121,7 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   }
+ 
+   if (ang_2 == static_cast<Real>(-999.9))
+-    ang_2 = std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size);
++    ang_2 = f3 ? std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size) : 0.0;
+   sin_a2 = std::sin(ang_2);
+   cos_a2 = std::cos(ang_2);
+ 
+@@ -130,9 +136,6 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2 = x2size * cos_a2 * sin_a3;
+   Real x3 = x3size * sin_a2;
+ 
+-  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
+-  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
+-
+   // For lambda choose the smaller of the 3
+   lambda = x1;
+   if (f2 && ang_3 != 0.0) lambda = std::min(lambda, x2);
+@@ -168,6 +171,10 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   // if (pin->GetOrAddBoolean("problem/linear_wave", "test", false) && ncycle == 0) {
+   if (pin->GetOrAddBoolean("problem/linear_wave", "test", false)) {
+     // reinterpret tlim as the number of orbital periods
++    PARTHENON_REQUIRE_THROWS(
++        ev[wave_flag] != 0.0,
++        "problem/linear_wave/test requires a propagating wave, i.e., "
++        "set vflow != 0 for this wave_flag.");
+     Real tlim = pin->GetReal("parthenon/time", "tlim");
+     Real ntlim = lambda / std::abs(ev[wave_flag]) * tlim;
+     tlim = ntlim;
+@@ -322,7 +329,7 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+ 
+     // write errors
+     std::fprintf(pfile, "%d  %d", mesh_size.nx(X1DIR), mesh_size.nx(X2DIR));
+-    std::fprintf(pfile, "  %d  %d", mesh_size.nx(X2DIR), tm.ncycle);
++    std::fprintf(pfile, "  %d  %d", mesh_size.nx(X3DIR), tm.ncycle);
+     std::fprintf(pfile, "  %e  %e", rms_err, l1_err[IDN]);
+     std::fprintf(pfile, "  %e  %e  %e", l1_err[IM1], l1_err[IM2], l1_err[IM3]);
+     std::fprintf(pfile, "  %e", l1_err[IEN]);
+diff --git a/src/pgen/linear_wave_mhd.cpp b/src/pgen/linear_wave_mhd.cpp
+index 4010a0df..7fcaa7ad 100644
+--- a/src/pgen/linear_wave_mhd.cpp
++++ b/src/pgen/linear_wave_mhd.cpp
+@@ -68,6 +68,8 @@ void Eigensystem(const Real d, const Real v1, const Real v2, const Real v3, cons
+ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   // read global parameters
+   wave_flag = pin->GetInteger("problem/linear_wave", "wave_flag");
++  PARTHENON_REQUIRE_THROWS(wave_flag >= 0 && wave_flag < NMHDWAVE,
++                           "problem/linear_wave/wave_flag is out of range.");
+   amp = pin->GetReal("problem/linear_wave", "amp");
+   vflow = pin->GetOrAddReal("problem/linear_wave", "vflow", 0.0);
+   ang_2 = pin->GetOrAddReal("problem/linear_wave", "ang_2", -999.9);
+@@ -95,8 +97,12 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2size = x2max - x2min;
+   Real x3size = x3max - x3min;
+ 
++  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
++  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
++
+   // User should never input -999.9 in angles
+-  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = std::atan(x1size / x2size);
++  // No rotation out of the grid plane (2D) or axis (1D), respectively.
++  if (ang_3 == static_cast<Real>(-999.9)) ang_3 = f2 ? std::atan(x1size / x2size) : 0.0;
+   sin_a3 = std::sin(ang_3);
+   cos_a3 = std::cos(ang_3);
+ 
+@@ -108,7 +114,7 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   }
+ 
+   if (ang_2 == static_cast<Real>(-999.9))
+-    ang_2 = std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size);
++    ang_2 = f3 ? std::atan(0.5 * (x1size * cos_a3 + x2size * sin_a3) / x3size) : 0.0;
+   sin_a2 = std::sin(ang_2);
+   cos_a2 = std::cos(ang_2);
+ 
+@@ -123,9 +129,6 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   Real x2 = x2size * cos_a2 * sin_a3;
+   Real x3 = x3size * sin_a2;
+ 
+-  const int f2 = (pin->GetInteger("parthenon/mesh", "nx2") > 1) ? 1 : 0;
+-  const int f3 = (pin->GetInteger("parthenon/mesh", "nx3") > 1) ? 1 : 0;
+-
+   // For lambda choose the smaller of the 3
+   lambda = x1;
+   if (f2 && ang_3 != 0.0) lambda = std::min(lambda, x2);
+@@ -162,6 +165,10 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   // if (pin->GetOrAddBoolean("problem/linear_wave", "test", false) && ncycle == 0) {
+   if (pin->GetOrAddBoolean("problem/linear_wave", "test", false)) {
+     // reinterpret tlim as the number of orbital periods
++    PARTHENON_REQUIRE_THROWS(
++        ev[wave_flag] != 0.0,
++        "problem/linear_wave/test requires a propagating wave, i.e., "
++        "set vflow != 0 for this wave_flag.");
+     Real tlim = pin->GetReal("parthenon/time", "tlim");
+     Real ntlim = lambda / std::abs(ev[wave_flag]) * tlim;
+     tlim = ntlim;
+@@ -368,41 +375,32 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
++  PARTHENON_REQUIRE_THROWS(
++      pmb->packages.Get("Hydro")->Param<Fluid>("fluid") == Fluid::glmmhd,
++      "The linear_wave_mhd problem generator requires hydro/fluid=glmmhd.");
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+   // Initialize the magnetic fields.  Note wavevector, eigenvectors, and other variables
+   // are set in InitUserMeshData
+ 
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a1(
+-      "a1", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a2(
+-      "a2", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a3(
+-      "a3", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-
+   // wave amplitudes
+   dby = amp * rem[NMHDWAVE - 2][wave_flag];
+   dbz = amp * rem[NMHDWAVE - 1][wave_flag];
+ 
+   auto &coords = pmb->coords;
+ 
+-  // Initialize components of the vector potential
+-  for (int k = kb.s - 1; k <= kb.e + 1; k++) {
+-    for (int j = jb.s - 1; j <= jb.e + 1; j++) {
+-      for (int i = ib.s - 1; i <= ib.e + 1; i++) {
+-        a1(k, j, i) = A1(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-        a2(k, j, i) = A2(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-        a3(k, j, i) = A3(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-      }
+-    }
+-  }
++  // Components of the vector potential. Evaluated directly (rather than stored) because
++  // there are no ghost cells to hold the neighbors in the ignorable directions of 1D/2D.
++  auto a1 = [&](const int k, const int j, const int i) {
++    return A1(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
++  auto a2 = [&](const int k, const int j, const int i) {
++    return A2(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
++  auto a3 = [&](const int k, const int j, const int i) {
++    return A3(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
+ 
+   // initialize conserved variables
+   auto &rc = pmb->meshblock_data.Get();
+diff --git a/src/pgen/lw_implode.cpp b/src/pgen/lw_implode.cpp
+index 8c36814f..a1c9e716 100644
+--- a/src/pgen/lw_implode.cpp
++++ b/src/pgen/lw_implode.cpp
+@@ -46,18 +46,13 @@ void ProblemGenerator(MeshBlock *pmb, parthenon::ParameterInput *pin) {
+ 
+   // Following Athena++
+   // https://github.com/PrincetonUniversity/athena/blob/1591aab84ba7055e5b356a8f069695ea451af8a0/src/pgen/lw_implode.cpp#L43
+-  // to make sure the ICs are symmetric, set y0 to be in between cell centers
++  // to make sure the ICs are symmetric, set y0 to be in between cell centers.
++  // In contrast to Athena++, y0 is derived from the global mesh (and not from the cells
++  // of this block) so that the ICs do not depend on the meshblock decomposition.
+   const auto x2min = pin->GetReal("parthenon/mesh", "x2min");
+   const auto x2max = pin->GetReal("parthenon/mesh", "x2max");
+-  Real y0 = 0.5 * (x2max + x2min);
+-  for (int j = jb.s; j <= jb.e; j++) {
+-    if (coords.Xc<2>(j) > y0) {
+-      // TODO(felker): check this condition for multi-meshblock setups
+-      // further adjust y0 to be between cell center and lower x2 face
+-      y0 = coords.Xf<2>(j) + 0.5 * coords.Dxf<2>(j);
+-      break;
+-    }
+-  }
++  const bool x2_even = pin->GetInteger("parthenon/mesh", "nx2") % 2 == 0;
++  const Real y0 = 0.5 * (x2max + x2min) + (x2_even ? 0.5 : 1.0) * coords.Dxf<2>(jb.s);
+ 
+   pmb->par_for(
+       "Init lw_implode", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+diff --git a/src/pgen/orszag_tang.cpp b/src/pgen/orszag_tang.cpp
+index a034c73f..9cbcf86a 100644
+--- a/src/pgen/orszag_tang.cpp
++++ b/src/pgen/orszag_tang.cpp
+@@ -23,6 +23,9 @@ namespace orszag_tang {
+ using namespace parthenon::driver::prelude;
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
++  PARTHENON_REQUIRE_THROWS(
++      pmb->packages.Get("Hydro")->Param<Fluid>("fluid") == Fluid::glmmhd,
++      "The orszag_tang problem generator requires hydro/fluid=glmmhd.");
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+diff --git a/src/pgen/pgen.hpp b/src/pgen/pgen.hpp
+index 2a11f67f..ba02241f 100644
+--- a/src/pgen/pgen.hpp
++++ b/src/pgen/pgen.hpp
+@@ -123,7 +123,6 @@ namespace rand_blast {
+ using namespace parthenon::driver::prelude;
+ 
+ void ProblemGenerator(MeshBlock *pmb, parthenon::ParameterInput *pin);
+-void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg);
+ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real);
+ } // namespace rand_blast
+ 
+diff --git a/src/pgen/rand_blast.cpp b/src/pgen/rand_blast.cpp
+index 93902363..149b5847 100644
+--- a/src/pgen/rand_blast.cpp
++++ b/src/pgen/rand_blast.cpp
+@@ -20,6 +20,7 @@
+ #include <cmath>     // sqrt()
+ #include <cstdio>    // fopen(), fprintf(), freopen()
+ #include <iostream>  // endl
++#include <limits>    // numeric_limits
+ #include <sstream>   // stringstream
+ #include <stdexcept> // runtime_error
+ #include <string>    // c_str()
+@@ -59,19 +60,20 @@ const Kokkos::Array<std::array<Real, 3>, num_blast> blasts_ = {{
+ 
+ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real) {
+   const Real dt_between_blasts = 0.00125;
+-  Real time_this_blast = -1.0;
+-  int blast_i = -1; // numer of blast to use. Negative -> no blast
++  // First and last blast to use (as multiple blasts may happen during a long timestep)
++  int blast_s = num_blast;
++  int blast_e = -1;
+ 
+   for (int i = 0; i < num_blast; i++) {
+-    time_this_blast = static_cast<Real>(i + 1) * dt_between_blasts;
++    const Real time_this_blast = static_cast<Real>(i + 1) * dt_between_blasts;
+     // this blast falls in intervall of current timestep
+     if ((time_this_blast >= tm.time) && (time_this_blast < tm.time + tm.dt)) {
+-      blast_i = i;
+-      break;
++      blast_s = std::min(blast_s, i);
++      blast_e = i;
+     }
+   }
+ 
+-  if (blast_i < 0) {
++  if (blast_e < 0) {
+     return;
+   }
+   auto cons_pack = md->PackVariables(std::vector<std::string>{"cons"});
+@@ -93,8 +95,11 @@ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real)
+         Real x = coords.Xc<1>(i);
+         Real y = coords.Xc<2>(j);
+         Real z = coords.Xc<3>(k);
+-        Real dist = std::sqrt(SQR(x - blasts[blast_i][0]) + SQR(y - blasts[blast_i][1]) +
+-                              SQR(z - blasts[blast_i][2]));
++        Real dist = std::numeric_limits<Real>::max();
++        for (int n = blast_s; n <= blast_e; n++) {
++          dist = std::min(dist, std::sqrt(SQR(x - blasts[n][0]) + SQR(y - blasts[n][1]) +
++                                          SQR(z - blasts[n][2])));
++        }
+ 
+         if (dist < 0.005) {
+           cons(IEN, k, j, i) = 13649.6 / gm1 +
+@@ -107,22 +112,21 @@ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real)
+       });
+ }
+ 
+-void ProblemInitPackageData(ParameterInput * /*pin*/, StateDescriptor * /*pkg*/) {
+-  std::cout << "Hello world" << std::endl;
+-}
+-
+ //========================================================================================
+ //! \fn void MeshBlock::ProblemGenerator(ParameterInput *pin)
+ //! \brief Initialize uniform background for random blasts
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
++  PARTHENON_REQUIRE_THROWS(
++      pmb->packages.Get("Hydro")->Param<Fluid>("fluid") == Fluid::glmmhd,
++      "The rand_blast problem generator requires hydro/fluid=glmmhd.");
+   // nxN != ncellsN, in general. Allocate to extend through ghost zones, regardless # dim
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+ 
+-  Real gamma = pin->GetOrAddReal("hydro", "gamma", 5 / 3);
++  Real gamma = pin->GetReal("hydro", "gamma");
+   Real gm1 = gamma - 1.0;
+   Real p0 = pin->GetOrAddReal("problem/rand_blast", "p0", 0.3);
+   Real rho0 = pin->GetOrAddReal("problem/rand_blast", "rho0", 1.0);
+diff --git a/src/pgen/shattering.cpp b/src/pgen/shattering.cpp
+index 4aa44f1f..648cf795 100644
+--- a/src/pgen/shattering.cpp
++++ b/src/pgen/shattering.cpp
+@@ -47,10 +47,13 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+   auto [mesh_size, meshblock_size] = Mesh::GetRegionSizes(pin);
+ 
+   PARTHENON_REQUIRE_THROWS(
+-      ((mesh_size.xmax(parthenon::X1DIR) - mesh_size.xmin(parthenon::X1DIR) == l_box) &&
++      ((mesh_size.xmin(parthenon::X1DIR) == 0.0) &&
++       (mesh_size.xmin(parthenon::X2DIR) == 0.0) &&
++       (mesh_size.xmin(parthenon::X3DIR) == 0.0) &&
++       (mesh_size.xmax(parthenon::X1DIR) - mesh_size.xmin(parthenon::X1DIR) == l_box) &&
+        (mesh_size.xmax(parthenon::X2DIR) - mesh_size.xmin(parthenon::X2DIR) == l_box) &&
+        (mesh_size.xmax(parthenon::X3DIR) - mesh_size.xmin(parthenon::X3DIR) == l_box)),
+-      "Shattering pgen currently hardcoded to unit box domain.");
++      "Shattering pgen currently hardcoded to unit box domain [0,1]^3.");
+ 
+   const auto dx = l_box / mesh_size.nx(parthenon::X1DIR);
+ 
+@@ -161,15 +164,22 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+     }
+     Real tlim_orig = pin->GetReal("parthenon/time", "tlim");
+     // rescale sim time limit
++    // Parameters are removed first because ParameterInput writes the original string from
++    // the input file to restart files for parameters that are only updated.
++    pin->RemoveParameter("parthenon/time", "tlim");
+     pin->SetReal("parthenon/time", "tlim", tlim_orig * tlim);
+     // rescale dt of each output block
+     auto blocks = pin->GetBlockNamesWithPrefix("parthenon/output");
+     for (const auto &block_name : blocks) {
++      // outputs may also be controlled by cycle ("dn") rather than by time
++      if (!pin->DoesParameterExist(block_name, "dt")) continue;
+       auto dt = pin->GetReal(block_name, "dt");
++      pin->RemoveParameter(block_name, "dt");
+       pin->SetReal(block_name, "dt", dt * tlim);
+     }
+ 
+     // Now disable rescaling of times so that this is done only once and not for restarts
++    pin->RemoveParameter("problem/shattering", "reset_times");
+     pin->SetBoolean("problem/shattering", "reset_times", false);
+   }
+ 
+@@ -209,7 +219,8 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
+   const Real pos[4][3] = {
+       {0.5, 0.5, 0.5}, {0.45, 0.5, 0.55}, {0.5, 0.47, 0.42}, {0.53, 0.56, 0.5}};
+   std::mt19937 rng;
+-  rng.seed(21029);
++  // Use a different (but independent of the domain decomposition) sequence on each block
++  rng.seed(21029 + pmb->gid);
+   const auto mean = 1.0;
+   const auto stddev = 0.01;
+   std::normal_distribution<> dist(mean, stddev);
+diff --git a/src/pgen/turbulence.cpp b/src/pgen/turbulence.cpp
+index 9e753476..860d4c5c 100644
+--- a/src/pgen/turbulence.cpp
++++ b/src/pgen/turbulence.cpp
+@@ -58,10 +58,10 @@ Real TurbulenceHst(MeshData<Real> *md) {
+   const auto fluid = hydro_pkg->Param<Fluid>("fluid");
+ 
+   const auto &prim_pack = md->PackVariables(std::vector<std::string>{"prim"});
+-  MeshBlockPack<VariablePack<Real>> temp_pack;
+-  if (hst_quan == HstQuan::temperature) {
+-    temp_pack = md->PackVariables(std::vector<std::string>{"temperature"});
+-  }
++  // Calculating temperature from prim as the "temperature" field is only updated prior to
++  // non-history outputs.
++  const auto mbar_over_kb =
++      (hst_quan == HstQuan::temperature) ? hydro_pkg->Param<Real>("mbar_over_kb") : 0.0;
+ 
+   IndexRange ib = md->GetBlockData(0)->GetBoundsI(IndexDomain::interior);
+   IndexRange jb = md->GetBlockData(0)->GetBoundsJ(IndexDomain::interior);
+@@ -77,7 +77,8 @@ Real TurbulenceHst(MeshData<Real> *md) {
+         const auto &prim = prim_pack(b);
+         const auto &coords = prim_pack.GetCoords(b);
+         if (hst_quan == HstQuan::temperature) {
+-          lsum += temp_pack(b, 0, k, j, i) * coords.CellVolume(k, j, i);
++          lsum += mbar_over_kb * prim(IPR, k, j, i) / prim(IDN, k, j, i) *
++                  coords.CellVolume(k, j, i);
+         }
+ 
+         const auto vel2 = (prim(IV1, k, j, i) * prim(IV1, k, j, i) +
+@@ -196,31 +197,35 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
+     // Need to extract mutable object from Params here as the original few_modes_ft above
+     // and the one in Params are different instances
+     auto *pfew_modes_ft = pkg->MutableParam<FewModesFT>("turbulence/few_modes_ft");
++    // The parameters are removed from pin after reading them. Otherwise, pin (and thus
++    // subsequent restart files) would keep the original string from the current restart
++    // file rather than the state set in UserWorkBeforeOutput().
++    const std::string block = "problem/turbulence";
+     // Restore (common) acceleration field in spectral space
+     auto accel_hat = pfew_modes_ft->GetVarHat();
+     auto accel_hat_host = Kokkos::create_mirror_view(accel_hat);
+     for (int i = 0; i < 3; i++) {
+       for (int n = 0; n < num_modes; n++) {
+-        auto real =
+-            pin->GetReal("problem/turbulence", "accel_hat_" + std::to_string(i) + "_" +
+-                                                   std::to_string(n) + "_r");
+-        auto imag =
+-            pin->GetReal("problem/turbulence", "accel_hat_" + std::to_string(i) + "_" +
+-                                                   std::to_string(n) + "_i");
+-        accel_hat_host(i, n) = Complex(real, imag);
++        const auto name = "accel_hat_" + std::to_string(i) + "_" + std::to_string(n);
++        accel_hat_host(i, n) =
++            Complex(pin->GetReal(block, name + "_r"), pin->GetReal(block, name + "_i"));
++        pin->RemoveParameter(block, name + "_r");
++        pin->RemoveParameter(block, name + "_i");
+       }
+     }
+     Kokkos::deep_copy(accel_hat, accel_hat_host);
+ 
+     // Restore state of random number gen
+     {
+-      std::istringstream iss(pin->GetString("problem/turbulence", "state_rng"));
++      std::istringstream iss(pin->GetString(block, "state_rng"));
+       pfew_modes_ft->RestoreRNG(iss);
++      pin->RemoveParameter(block, "state_rng");
+     }
+     // Restore state of dist
+     {
+-      std::istringstream iss(pin->GetString("problem/turbulence", "state_dist"));
++      std::istringstream iss(pin->GetString(block, "state_dist"));
+       pfew_modes_ft->RestoreDist(iss);
++      pin->RemoveParameter(block, "state_dist");
+     }
+   }
+   // Parameters to rescale the simulation to a target Mach number at a given cycle,
+@@ -245,6 +250,7 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
+   pkg->AddParam<>("turbulence/rescale_once_on_restart", rescale_once_on_restart, true);
+   // reset restart logic in input file so that it's not parsed again upon second restart
+   if (rescale_once_on_restart) {
++    pin->RemoveParameter("problem/turbulence", "rescale_once_on_restart");
+     pin->SetBoolean("problem/turbulence", "rescale_once_on_restart", false);
+   }
+ 
+@@ -274,6 +280,7 @@ void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg
+   pkg->AddParam<>("turbulence/inject_once_on_restart", inject_once_on_restart, true);
+   // reset restart logic in input file so that it's not parsed again upon second restart
+   if (inject_once_on_restart) {
++    pin->RemoveParameter("problem/turbulence", "inject_once_on_restart");
+     pin->SetBoolean("problem/turbulence", "inject_once_on_restart", false);
+   }
+ 
+@@ -443,6 +450,9 @@ void ProblemGenerator(Mesh *pmesh, ParameterInput *pin, MeshData<Real> *md) {
+     const auto b_config = pin->GetInteger("problem/turbulence", "b_config");
+ 
+     PARTHENON_REQUIRE_THROWS(b_config != 3, "Random B fields not implemented yet.")
++    PARTHENON_REQUIRE_THROWS(b_config >= 0 && b_config <= 4, "Unknown b_config.")
++    PARTHENON_REQUIRE_THROWS(b0 != 0.0, "Initial magnetic field is normalized to b0, "
++                                        "which must not be zero.")
+ 
+     if (b_config == 4) { // field loop
+       // the origin of the initial loop
+@@ -621,6 +631,9 @@ void Perturb(MeshData<Real> *md, const Real dt) {
+       pmb->pmy_mesh->mesh_size.xmax(X2DIR) - pmb->pmy_mesh->mesh_size.xmin(X2DIR);
+   const auto Lz =
+       pmb->pmy_mesh->mesh_size.xmax(X3DIR) - pmb->pmy_mesh->mesh_size.xmin(X3DIR);
++  PARTHENON_REQUIRE_THROWS(sums[0] > 0.0,
++                           "No power in forcing field. Check that kpeak is set and that "
++                           "there are modes with 0 < k < sqrt(2) * kpeak.");
+   const auto accel_rms = hydro_pkg->Param<Real>("turbulence/accel_rms");
+   auto norm = accel_rms / std::sqrt(sums[0] / (Lx * Ly * Lz));
+ 
+@@ -1070,8 +1083,8 @@ TaskStatus ProblemFillTracers(MeshData<Real> *md, const parthenon::SimTime &tm,
+         for (int i = 0; i < n_lookback; i++) {
+           outfile << ", " << var << "[" << i << "]";
+         }
+-        outfile << std::endl;
+       }
++      outfile << std::endl;
+     } else {
+       outfile.open(fname, std::ofstream::out | std::ofstream::app);
+     }
+diff --git a/src/refinement/gradient.cpp b/src/refinement/gradient.cpp
+index ca82eb6a..3e7b4241 100644
+--- a/src/refinement/gradient.cpp
++++ b/src/refinement/gradient.cpp
+@@ -52,7 +52,16 @@ AmrTag PressureGradient(MeshBlockData<Real> *rc) {
+         },
+         Kokkos::Max<Real>(maxeps));
+   } else {
+-    return AmrTag::same;
++    int k = kb.s;
++    int j = jb.s;
++    pmb->par_reduce(
++        "check refine: pressure gradient", ib.s - 1, ib.e + 1,
++        KOKKOS_LAMBDA(const int i, Real &lmaxeps) {
++          Real eps =
++              0.5 * std::abs(w(IPR, k, j, i + 1) - w(IPR, k, j, i - 1)) / w(IPR, k, j, i);
++          lmaxeps = std::max(lmaxeps, eps);
++        },
++        Kokkos::Max<Real>(maxeps));
+   }
+ 
+   if (maxeps > threshold) return AmrTag::refine;
+@@ -63,6 +72,9 @@ AmrTag PressureGradient(MeshBlockData<Real> *rc) {
+ // refinement condition: check the maximum 2D velocity gradient
+ AmrTag VelocityGradient(MeshBlockData<Real> *rc) {
+   auto pmb = rc->GetBlockPointer();
++  PARTHENON_REQUIRE_THROWS(pmb->pmy_mesh->ndim > 1,
++                           "refinement/type = xyvelocity_gradient requires a 2D or 3D "
++                           "mesh.");
+   auto w = rc->Get("prim").data;
+ 
+   const auto threshold =
+diff --git a/src/refinement/other.cpp b/src/refinement/other.cpp
+index 48744888..3fc80a63 100644
+--- a/src/refinement/other.cpp
++++ b/src/refinement/other.cpp
+@@ -29,7 +29,7 @@ parthenon::AmrTag MaxDensity(MeshBlockData<Real> *rc) {
+ 
+   Real maxrho = 0.0;
+   pmb->par_reduce(
+-      "overdens check refinement", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e + 1,
++      "overdens check refinement", kb.s, kb.e, jb.s, jb.e, ib.s, ib.e,
+       KOKKOS_LAMBDA(const int k, const int j, const int i, Real &lmaxrho) {
+         lmaxrho = std::max(lmaxrho, w(IDN, k, j, i));
+       },
+diff --git a/src/self_gravity/self_gravity_driver.cpp b/src/self_gravity/self_gravity_driver.cpp
+index faab8e93..3cde08b0 100644
+--- a/src/self_gravity/self_gravity_driver.cpp
++++ b/src/self_gravity/self_gravity_driver.cpp
+@@ -42,6 +42,15 @@ namespace {
+ 
+ using parthenon::solvers::SolverBase;
+ 
++TaskStatus SetPotentialToZero(Mesh *pmesh, const SolverBase &solver) {
++  using namespace parthenon;
++  for (const auto &partition : pmesh->GetDefaultBlockPartitions()) {
++    auto &md_phi = pmesh->mesh_data.Get(solver.GetSolutionContainerLabel(), partition);
++    solvers::utils::SetToZero<grav::phi>(md_phi);
++  }
++  return TaskStatus::complete;
++}
++
+ TaskStatus ClearPotential(Mesh *pmesh, const SolverBase &solver) {
+   using namespace parthenon;
+   // A zero squared norm can also result from underflow. Keep the guard against
+@@ -71,11 +80,7 @@ TaskStatus ClearPotential(Mesh *pmesh, const SolverBase &solver) {
+                            "Self-gravity Poisson RHS is nonzero but its squared norm "
+                            "is zero. Parthenon's BiCGSTAB requires a nonzero norm.");
+ 
+-  for (const auto &partition : pmesh->GetDefaultBlockPartitions()) {
+-    auto &md_phi = pmesh->mesh_data.Get(solver.GetSolutionContainerLabel(), partition);
+-    solvers::utils::SetToZero<grav::phi>(md_phi);
+-  }
+-  return TaskStatus::complete;
++  return SetPotentialToZero(pmesh, solver);
+ }
+ 
+ TaskStatus SolvePoisson(Mesh *pmesh, SolverBase &solver, Real rhs_norm_squared,
+@@ -84,6 +89,12 @@ TaskStatus SolvePoisson(Mesh *pmesh, SolverBase &solver, Real rhs_norm_squared,
+   PARTHENON_REQUIRE_THROWS(std::isfinite(rhs_norm_squared),
+                            "Self-gravity Poisson RHS has a non-finite squared norm.");
+   if (rhs_norm_squared == 0.0) return ClearPotential(pmesh, solver);
++  // The residual of phi = 0 is the source itself. If it meets the absolute tolerance,
++  // e.g. for the round-off left by subtracting the mean of a uniform density, phi = 0 is
++  // converged. BiCGSTAB always iterates at least once and breaks down on such a source.
++  if (std::sqrt(rhs_norm_squared / pmesh->GetTotalCells()) < abs_tol) {
++    return SetPotentialToZero(pmesh, solver);
++  }
+ 
+   TaskCollection solve_tasks;
+   const int num_partitions = pmesh->DefaultNumPartitions();
+diff --git a/src/utils/few_modes_ft.cpp b/src/utils/few_modes_ft.cpp
+index 6e5a2f1d..34d0473e 100644
+--- a/src/utils/few_modes_ft.cpp
++++ b/src/utils/few_modes_ft.cpp
+@@ -175,6 +175,11 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
+                            "FMFT has only been tested with cubic meshes and constant "
+                            "dx/dy/dz. Remove this warning at your own risk.")
+ 
++  // The phases are defined with respect to the first cell center on the root grid. The
++  // first cell centers on refined levels are located closer to the domain edge, which
++  // needs to be taken into account (offset is zero on the root level).
++  const Real center_offset = 0.5 - 0.5 * std::pow(2, pmb->loc.level() - root_level);
++
+   const auto nx1 = pmb->block_size.nx(X1DIR);
+   const auto nx2 = pmb->block_size.nx(X2DIR);
+   const auto nx3 = pmb->block_size.nx(X3DIR);
+@@ -203,7 +208,8 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
+   const auto ng = fill_ghosts_ ? parthenon::Globals::nghost : 0;
+   pmb->par_for(
+       "FMFT: calc phases_i", 0, nx1 - 1 + 2 * ng, KOKKOS_LAMBDA(int i) {
+-        Real gi = static_cast<Real>((i + gis - ng) % static_cast<std::int64_t>(gnx1));
++        Real gi = static_cast<Real>((i + gis - ng) % static_cast<std::int64_t>(gnx1)) +
++                  center_offset;
+         Real w_kx;
+         Complex phase;
+ 
+@@ -217,7 +223,8 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
+ 
+   pmb->par_for(
+       "FMFT: calc phases_j", 0, nx2 - 1 + 2 * ng, KOKKOS_LAMBDA(int j) {
+-        Real gj = static_cast<Real>((j + gjs - ng) % static_cast<std::int64_t>(gnx2));
++        Real gj = static_cast<Real>((j + gjs - ng) % static_cast<std::int64_t>(gnx2)) +
++                  center_offset;
+         Real w_ky;
+         Complex phase;
+ 
+@@ -231,7 +238,8 @@ void FewModesFT::SetPhases(MeshBlock *pmb, ParameterInput *pin) {
+ 
+   pmb->par_for(
+       "FMFT: calc phases_k", 0, nx3 - 1 + 2 * ng, KOKKOS_LAMBDA(int k) {
+-        Real gk = static_cast<Real>((k + gks - ng) % static_cast<std::int64_t>(gnx3));
++        Real gk = static_cast<Real>((k + gks - ng) % static_cast<std::int64_t>(gnx3)) +
++                  center_offset;
+         Real w_kz;
+         Complex phase;
+ 
+@@ -436,8 +444,9 @@ ParArray2D<Real> MakeRandomModes(const int num_modes, const Real k_peak,
+     }
+ 
+     // kx1 < 0.0 because we use a explicit symmetric Complex to Real transform
+-    if (ampl < 0 || k_mag < k_low || k_mag > k_high || mode_exists || hermitian_exists ||
+-        kx1 < 0.0) {
++    // k_mag == 0.0 because the mean is not a valid mode (and rejected by FewModesFT)
++    if (ampl < 0 || k_mag == 0.0 || k_mag < k_low || k_mag > k_high || mode_exists ||
++        hermitian_exists || kx1 < 0.0) {
+       continue;
+     }
+     k_vec_h(0, n_mode) = kx1;
+diff --git a/tst/regression/test_suites/cluster_agn_triggering/cluster_agn_triggering.py b/tst/regression/test_suites/cluster_agn_triggering/cluster_agn_triggering.py
+index 1c9cabd6..d0ec2125 100644
+--- a/tst/regression/test_suites/cluster_agn_triggering/cluster_agn_triggering.py
++++ b/tst/regression/test_suites/cluster_agn_triggering/cluster_agn_triggering.py
+@@ -49,7 +49,7 @@ class TestCase(utils.test_case.TestCaseAbs):
+         # Setup constants
+         self.k_b = unyt.kb_cgs
+         self.G = unyt.G_cgs
+-        self.m_u = unyt.amu
++        self.m_u = 1.007947 * unyt.amu  # hydrogen mass as used in AthenaPK
+ 
+         self.adiabatic_index = 5.0 / 3.0
+         self.He_mass_fraction = 0.25
+diff --git a/tst/regression/test_suites/cluster_ito_tracers/cluster_ito_tracers.py b/tst/regression/test_suites/cluster_ito_tracers/cluster_ito_tracers.py
+index b06456f3..29fe1316 100644
+--- a/tst/regression/test_suites/cluster_ito_tracers/cluster_ito_tracers.py
++++ b/tst/regression/test_suites/cluster_ito_tracers/cluster_ito_tracers.py
+@@ -16,6 +16,8 @@ class TestCase(MonteCarloTestCase):
+     # Same injection-only run, restart and checks as cluster_tracers, with Ito
+     # advection. Its kicks are keyed on the tracer as well, so the restarted run must
+     # still reproduce the uninterrupted one. Positions are no longer cell centres but
+-    # smooth functions of the gas fluxes, hence a round-off budget like the gas's.
++    # smooth functions of the gas fluxes, hence a round-off budget like the gas's,
++    # also for the gas quantities at these positions.
+     extra_args = ["tracers/advection_method=ito"]
+     position_atol = 1e-9
++    field_atol = 1e-9
+diff --git a/tst/regression/test_suites/cluster_tracers/cluster_tracers.py b/tst/regression/test_suites/cluster_tracers/cluster_tracers.py
+index 87f6089b..a3a91a39 100644
+--- a/tst/regression/test_suites/cluster_tracers/cluster_tracers.py
++++ b/tst/regression/test_suites/cluster_tracers/cluster_tracers.py
+@@ -18,6 +18,8 @@ class TestCase(utils.test_case.TestCaseAbs):
+     # Overridden by variants of this test (cluster_tracers_rkl2, cluster_ito_tracers)
+     extra_args = []
+     position_atol = 1e-12
++    # for the gas quantities at the tracer positions
++    field_atol = 1e-12
+ 
+     def __init__(self):
+         self.steps = 2
+@@ -122,7 +124,7 @@ class TestCase(utils.test_case.TestCaseAbs):
+                     )
+                 else:
+                     matches = np.allclose(
+-                        var_data[order], ref_data[var], rtol=1e-8, atol=1e-12
++                        var_data[order], ref_data[var], rtol=1e-8, atol=self.field_atol
+                     )
+                 if not matches:
+                     diff = var_data[order].astype(float) - ref_data[var].astype(float)

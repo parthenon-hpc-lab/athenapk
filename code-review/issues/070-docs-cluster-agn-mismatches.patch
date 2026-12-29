@@ -1,0 +1,84 @@
+diff --git a/docs/cluster.md b/docs/cluster.md
+index a3f8a032..4fb99c22 100644
+--- a/docs/cluster.md
++++ b/docs/cluster.md
+@@ -207,12 +207,12 @@ and is used as input for AGN feedback power.
+ 
+ The triggering prescriptions currently implemented are "boosted Bondi
+ accretion" ([Bondi 1952](https://doi.org/10.1093/mnras/112.2.195), [Meece
+-2017](https://doi.org/10.3847/1538-4357/aa6fb1)), "Bondi-Schaye accretion" ([Bondi and
++2017](https://doi.org/10.3847/1538-4357/aa6fb1)), "Booth-Schaye accretion" ([Booth and
+ Schaye 2009](https://doi.org/10.1111/j.1365-2966.2009.15043.x)),  and "cold gas"
+ ([Meece 2017](https://doi.org/10.3847/1538-4357/aa6fb1)). These modes can be chosen via
+ ```
+ <problem/cluster/agn_triggering>
+-triggering_mode = COLD_GAS # or NONE, BOOSTED_BONDI, BONDI_SCHAYE
++triggering_mode = COLD_GAS # or NONE, BOOSTED_BONDI, BOOTH_SCHAYE
+ ```
+ where `triggering_mode=NONE` will disable AGN triggering. 
+ 
+@@ -235,7 +235,7 @@ m_smbh = 1.0e-06 # in code_mass
+ accretion_radius = 0.001 # in code_length
+ bondi_alpha= 100.0 # unitless
+ ```
+-With `BONDI_SCHAYE` accretion, the $\alpha$ used for `BOOSTED_BONDI` accretion is modified to depend on the number density following:
++With `BOOTH_SCHAYE` accretion, the $\alpha$ used for `BOOSTED_BONDI` accretion is modified to depend on the number density following:
+ 
+ $$
+ \alpha =
+@@ -252,16 +252,15 @@ bondi_n0= 2.9379989445851786e+72 # in 1/code_length**3
+ bondi_beta= 2.0 # unitless
+ ```
+ 
+-With both `BOOSTED_BONDI` and `BONDI_SCHAYE` accretion, mass is removed from each
++With both `BOOSTED_BONDI` and `BOOTH_SCHAYE` accretion, mass is removed from each
+ cell within the accretion zone at a mass weighted rate. E.g. the mass in each
+ cell within the accretion region changes by
+ ```
+ new_cell_mass = cell_mass - cell_mass/total_mass*mdot*dt;
+ ```
+ where `total_mass` is the total mass within the accretion zone.  The accreted
+-mass is removed from the gas which momentum density and energy density
+-unchanged. Thus velocities and temperatures will increase where mass is
+-removed.
++mass is removed from the gas at fixed velocity and temperature, i.e., the
++momentum density and energy density are reduced proportionally.
+ 
+ 
+ With `COLD_GAS` accretion, the accretion rate becomes the total mass within the accretion zone equal to or
+@@ -278,7 +277,7 @@ timescale. E.g. for each cell in the accretion zone with cold gas
+ new_cell_mass = cell_mass - cell_mass/cold_t_acc*dt;
+ ```
+ As with the Bondi-like accretion prescriptions, this mass is removed such that
+-the momentum and energy densities are unchanged.
++the velocity and temperature are unchanged.
+ 
+ 
+ ## AGN Feedback
+@@ -316,7 +315,7 @@ Thermal feedback is deposited at a flat power density within a sphere of defined
+ thermal_radius = 0.0005
+ ```
+ Mass is also injected into the sphere at a flat density rate with the existing
+-velocity and temperature to match the accreted mass proportioned to thermal
++velocity (but no additional thermal energy) to match the accreted mass proportioned to thermal
+ feedback, e.g.
+ ```
+ thermal_injected_mass = mdot * (1 - efficiency) * normalized_thermal_fraction;
+@@ -383,7 +382,7 @@ kinetic_injected_mass = mdot * (1 - efficiency) * normalized_kinetic_fraction;
+ In each cell the added density, momentum, and energy are
+ ```
+ kinetic_injected_density = kinetic_injected_mass/(2*kinetic_jet_thickness*pi*kinetic_jet_radius**2)
+-kinetic_injected_momentum_density = kinetc_injected_density*kinetic_jet_velocity**2
++kinetic_injected_momentum_density = kinetic_injected_density*kinetic_jet_velocity
+ kinetic_injected_energy_density = mdot*efficiency*normalized_kinetic_fraction/(2*kinetic_jet_thickness*pi*kinetic_jet_radius**2
+ ```
+ Note that this only guarentees a fixed change in momentum density and total
+@@ -467,7 +466,7 @@ $$
+ where $\dot{\rho}_B$ is set to
+ 
+ $$
+-\dot{\rho}_B = \frac{3 \pi}{2} \frac{\dot{M} \left ( 1 - \epsilon \right ) f\_\mathrm{magnetic}}{\ell^3}
++\dot{\rho}_B = \frac{\dot{M} \left ( 1 - \epsilon \right ) f\_\mathrm{magnetic}}{\pi^{3/2} \ell^3}
+ $$
+ 
+ so that the total mass injected matches the accreted mass propotioned to magnetic feedback.

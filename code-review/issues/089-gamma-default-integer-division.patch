@@ -1,0 +1,26 @@
+diff --git a/src/pgen/blast.cpp b/src/pgen/blast.cpp
+index 4d50067e..cc577da8 100644
+--- a/src/pgen/blast.cpp
++++ b/src/pgen/blast.cpp
+@@ -129,7 +129,7 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+   Real da = pin->GetOrAddReal("problem/blast", "density_ambient", 1.0);
+   Real prat = pin->GetReal("problem/blast", "pressure_ratio");
+   Real drat = pin->GetOrAddReal("problem/blast", "density_ratio", 1.0);
+-  Real gamma = pin->GetOrAddReal("hydro", "gamma", 5 / 3);
++  Real gamma = pin->GetReal("hydro", "gamma");
+   Real gm1 = gamma - 1.0;
+ 
+   // get coordinates of center of blast, and convert to Cartesian if necessary
+diff --git a/src/pgen/rand_blast.cpp b/src/pgen/rand_blast.cpp
+index 93902363..4faa19c7 100644
+--- a/src/pgen/rand_blast.cpp
++++ b/src/pgen/rand_blast.cpp
+@@ -122,7 +122,7 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput *pin) {
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+ 
+-  Real gamma = pin->GetOrAddReal("hydro", "gamma", 5 / 3);
++  Real gamma = pin->GetReal("hydro", "gamma");
+   Real gm1 = gamma - 1.0;
+   Real p0 = pin->GetOrAddReal("problem/rand_blast", "p0", 0.3);
+   Real rho0 = pin->GetOrAddReal("problem/rand_blast", "rho0", 1.0);

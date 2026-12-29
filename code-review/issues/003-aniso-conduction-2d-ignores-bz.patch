@@ -1,0 +1,25 @@
+diff --git a/src/hydro/diffusion/conduction.cpp b/src/hydro/diffusion/conduction.cpp
+index fc41c991..b3f19be3 100644
+--- a/src/hydro/diffusion/conduction.cpp
++++ b/src/hydro/diffusion/conduction.cpp
+@@ -332,8 +332,8 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
+         if (thermal_diff.GetType() == Conduction::anisotropic) {
+           const auto Bx = 0.5 * (prim(IB1, k, j, i - 1) + prim(IB1, k, j, i));
+           const auto By = 0.5 * (prim(IB2, k, j, i - 1) + prim(IB2, k, j, i));
+-          const auto Bz =
+-              ndim >= 3 ? 0.5 * (prim(IB3, k, j, i - 1) + prim(IB3, k, j, i)) : 0.0;
++          // Bz is also required in 1D/2D as it contributes to the direction of b
++          const auto Bz = 0.5 * (prim(IB3, k, j, i - 1) + prim(IB3, k, j, i));
+           auto Bmag = std::sqrt(SQR(Bx) + SQR(By) + SQR(Bz));
+           Bmag = std::max(Bmag, TINY_NUMBER); /* limit in case B=0 */
+           const auto bx = Bx / Bmag;          // unit vector component
+@@ -428,8 +428,7 @@ void ThermalFluxGeneral(MeshData<Real> *md) {
+         if (thermal_diff.GetType() == Conduction::anisotropic) {
+           const auto Bx = 0.5 * (prim(IB1, k, j - 1, i) + prim(IB1, k, j, i));
+           const auto By = 0.5 * (prim(IB2, k, j - 1, i) + prim(IB2, k, j, i));
+-          const auto Bz =
+-              ndim >= 3 ? 0.5 * (prim(IB3, k, j - 1, i) + prim(IB3, k, j, i)) : 0.0;
++          const auto Bz = 0.5 * (prim(IB3, k, j - 1, i) + prim(IB3, k, j, i));
+           auto Bmag = std::sqrt(SQR(Bx) + SQR(By) + SQR(Bz));
+           Bmag = std::max(Bmag, TINY_NUMBER); /* limit in case B=0 */
+           const auto by = By / Bmag;          // unit vector component

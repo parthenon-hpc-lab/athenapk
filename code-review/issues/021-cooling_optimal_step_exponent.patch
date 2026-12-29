@@ -1,0 +1,22 @@
+diff --git a/src/hydro/srcterms/tabular_cooling.hpp b/src/hydro/srcterms/tabular_cooling.hpp
+index 9f4a2467..bc22a18e 100644
+--- a/src/hydro/srcterms/tabular_cooling.hpp
++++ b/src/hydro/srcterms/tabular_cooling.hpp
+@@ -47,7 +47,7 @@ struct RK12Stepper {
+   static KOKKOS_INLINE_FUNCTION parthenon::Real OptimalStep(const parthenon::Real h,
+                                                             const parthenon::Real err,
+                                                             const parthenon::Real tol) {
+-    return 0.95 * h * pow(tol / err, 2);
++    return 0.95 * h * pow(tol / err, 1. / 2.);
+   }
+ };
+ 
+@@ -81,7 +81,7 @@ struct RK45Stepper {
+   static KOKKOS_INLINE_FUNCTION parthenon::Real OptimalStep(const parthenon::Real h,
+                                                             const parthenon::Real err,
+                                                             const parthenon::Real tol) {
+-    return 0.95 * h * pow(tol / err, 5);
++    return 0.95 * h * pow(tol / err, 1. / 5.);
+   }
+ };
+ 

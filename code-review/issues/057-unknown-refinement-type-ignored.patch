@@ -1,0 +1,17 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..54a3d79c 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -850,7 +850,12 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+                       "Make sure to set refinement/njeans > 0 (typically 8-16).");
+     pkg->AddParam<Real>("refinement/njeans", njeans);
+   } else if (refine_str == "user") {
++    PARTHENON_REQUIRE_THROWS(Hydro::ProblemCheckRefinementBlock != nullptr,
++                             "refinement/type = user requires a problem generator that "
++                             "provides a refinement criterion.");
+     pkg->CheckRefinementBlock = Hydro::ProblemCheckRefinementBlock;
++  } else if (refine_str != "unset") {
++    PARTHENON_FAIL("AthenaPK hydro: Unknown refinement type.");
+   }
+ 
+   if (ProblemInitPackageData != nullptr) {

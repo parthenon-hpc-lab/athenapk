@@ -1,0 +1,16 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..b9df0f3e 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -399,6 +399,11 @@ std::shared_ptr<StateDescriptor> Initialize(ParameterInput *pin) {
+   if (pin->DoesParameterExist("hydro", "calc_dt_hyp")) {
+     calc_dt_hyp = pin->GetBoolean("hydro", "calc_dt_hyp");
+   }
++  // c_h of the divergence cleaning is derived from the hyperbolic timestep
++  PARTHENON_REQUIRE_THROWS(
++      calc_dt_hyp || fluid != Fluid::glmmhd || riemann == RiemannSolver::none,
++      "hydro/calc_dt_hyp = false is not supported for fluid = glmmhd "
++      "with hyperbolic fluxes.");
+   pkg->AddParam<>("calc_dt_hyp", calc_dt_hyp);
+ 
+   // Maximum dt. Useful for debugging.

@@ -1,0 +1,28 @@
+diff --git a/src/pgen/blast.cpp b/src/pgen/blast.cpp
+index 4d50067e..da5926fa 100644
+--- a/src/pgen/blast.cpp
++++ b/src/pgen/blast.cpp
+@@ -65,6 +65,7 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+     std::string line;
+ 
+     getline(infile, line); // version line
++    PARTHENON_REQUIRE(line == "P4", "Only binary PBM (P4) images are supported.");
+     getline(infile, line); // comment line
+ 
+     // Read width and height.
+@@ -78,13 +79,14 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+     char c;
+     int img_i = 0;
+     int img_j = img_nx2 - 1;
+-    while (infile.get(c)) {
++    while (img_j >= 0 && infile.get(c)) {
+       for (int i = 7; i >= 0; i--) {
+         image_data(img_j, img_i) = ((c >> i) & 1);
+         img_i++;
+         if (img_i == img_nx1) {
+           img_j--;
+           img_i = 0;
++          break; // rows are padded to full bytes
+         }
+       }
+     }

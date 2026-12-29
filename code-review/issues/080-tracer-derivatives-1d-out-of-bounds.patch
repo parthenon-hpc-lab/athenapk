@@ -1,0 +1,37 @@
+diff --git a/src/particles/tracers/tracers.hpp b/src/particles/tracers/tracers.hpp
+index b22612c8..e9d5b9f9 100644
+--- a/src/particles/tracers/tracers.hpp
++++ b/src/particles/tracers/tracers.hpp
+@@ -58,8 +58,9 @@ struct TracerDerivatives {
+   Real tens_B[3] = {0.0, 0.0, 0.0};
+ };
+ 
+-// Adds w times the requested diagnostics of cell (k, j, i). In 2D the z-derivatives are
+-// zero, while the out-of-plane vz and Bz still enter the in-plane ones. The tension
++// Adds w times the requested diagnostics of cell (k, j, i). Derivatives along inactive
++// directions are zero, while the vector components along them (e.g. vz and Bz in 2D)
++// still enter the derivatives along the active ones. The tension
+ // uses this cell's B. Needs prim in two ghost layers when called on the first one.
+ template <typename Pack>
+ KOKKOS_INLINE_FUNCTION void AddCellDerivatives(const Pack &prim, const int b, const int k,
+@@ -71,7 +72,9 @@ KOKKOS_INLINE_FUNCTION void AddCellDerivatives(const Pack &prim, const int b, co
+     if (dir == 0) {
+       return (prim(b, v, k, j, i + 1) - prim(b, v, k, j, i - 1)) / (2.0 * dx[0]);
+     } else if (dir == 1) {
+-      return (prim(b, v, k, j + 1, i) - prim(b, v, k, j - 1, i)) / (2.0 * dx[1]);
++      return (ndim > 1)
++                 ? (prim(b, v, k, j + 1, i) - prim(b, v, k, j - 1, i)) / (2.0 * dx[1])
++                 : 0.0;
+     }
+     return (ndim == 3)
+                ? (prim(b, v, k + 1, j, i) - prim(b, v, k - 1, j, i)) / (2.0 * dx[2])
+@@ -111,7 +114,8 @@ KOKKOS_INLINE_FUNCTION void AddCellDerivatives(const Pack &prim, const int b, co
+              prim(b, IB3, kk, jj, ii) * prim(b, IB3, kk, jj, ii);
+     };
+     d.grad_B2[0] += w * ((b2(k, j, i + 1) - b2(k, j, i - 1)) / (2.0 * dx[0]));
+-    d.grad_B2[1] += w * ((b2(k, j + 1, i) - b2(k, j - 1, i)) / (2.0 * dx[1]));
++    d.grad_B2[1] +=
++        w * ((ndim > 1) ? (b2(k, j + 1, i) - b2(k, j - 1, i)) / (2.0 * dx[1]) : 0.0);
+     d.grad_B2[2] +=
+         w * ((ndim == 3) ? (b2(k + 1, j, i) - b2(k - 1, j, i)) / (2.0 * dx[2]) : 0.0);
+ 

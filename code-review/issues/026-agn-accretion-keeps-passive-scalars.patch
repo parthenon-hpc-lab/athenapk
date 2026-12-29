@@ -1,0 +1,26 @@
+diff --git a/src/pgen/cluster/agn_triggering.cpp b/src/pgen/cluster/agn_triggering.cpp
+index c57b405f..4a5baf55 100644
+--- a/src/pgen/cluster/agn_triggering.cpp
++++ b/src/pgen/cluster/agn_triggering.cpp
+@@ -188,6 +188,10 @@ void AGNTriggering::ReduceColdMass(parthenon::Real &cold_mass,
+             if (remove_accreted_mass) {
+               AddDensityToConsAtFixedVelTemp(cell_delta_rho, cons, prim, eos.GetGamma(),
+                                              k, j, i);
++              // Remove passive scalars at fixed concentration
++              for (int n = nhydro; n < nhydro + nscalars; ++n) {
++                cons(n, k, j, i) += cell_delta_rho * prim(n, k, j, i);
++              }
+               // Update the Primitives
+               eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);
+             }
+@@ -308,6 +312,10 @@ void AGNTriggering::RemoveBondiAccretedGas(parthenon::MeshData<parthenon::Real>
+ 
+           AddDensityToConsAtFixedVelTemp(cell_delta_rho, cons, prim, eos.GetGamma(), k, j,
+                                          i);
++          // Remove passive scalars at fixed concentration
++          for (int n = nhydro; n < nhydro + nscalars; ++n) {
++            cons(n, k, j, i) += cell_delta_rho * prim(n, k, j, i);
++          }
+ 
+           // Update the Primitives
+           eos.ConsToPrim(cons, prim, nhydro, nscalars, k, j, i);

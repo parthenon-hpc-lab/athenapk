@@ -1,0 +1,26 @@
+diff --git a/src/pgen/cloud.cpp b/src/pgen/cloud.cpp
+index 8cfee805..6ab9eaf2 100644
+--- a/src/pgen/cloud.cpp
++++ b/src/pgen/cloud.cpp
+@@ -121,6 +121,8 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+     // rescale dt of each output block
+     auto blocks = pin->GetBlockNamesWithPrefix("parthenon/output");
+     for (const auto &block_name : blocks) {
++      // outputs may also be controlled by cycle ("dn") rather than by time
++      if (!pin->DoesParameterExist(block_name, "dt")) continue;
+       auto dt = pin->GetReal(block_name, "dt");
+       pin->SetReal(block_name, "dt", dt * t_cc);
+     }
+diff --git a/src/pgen/shattering.cpp b/src/pgen/shattering.cpp
+index 4aa44f1f..f9a89920 100644
+--- a/src/pgen/shattering.cpp
++++ b/src/pgen/shattering.cpp
+@@ -165,6 +165,8 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+     // rescale dt of each output block
+     auto blocks = pin->GetBlockNamesWithPrefix("parthenon/output");
+     for (const auto &block_name : blocks) {
++      // outputs may also be controlled by cycle ("dn") rather than by time
++      if (!pin->DoesParameterExist(block_name, "dt")) continue;
+       auto dt = pin->GetReal(block_name, "dt");
+       pin->SetReal(block_name, "dt", dt * tlim);
+     }

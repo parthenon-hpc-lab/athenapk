@@ -1,0 +1,104 @@
+diff --git a/src/pgen/cpaw.cpp b/src/pgen/cpaw.cpp
+index 27410460..f4b9bed5 100644
+--- a/src/pgen/cpaw.cpp
++++ b/src/pgen/cpaw.cpp
+@@ -230,37 +230,22 @@ void UserWorkAfterLoop(Mesh *mesh, ParameterInput *pin, parthenon::SimTime &tm)
+ //========================================================================================
+ 
+ void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
+-  // nxN != ncellsN, in general. Allocate to extend through ghost zones, regardless # dim
+   IndexRange ib = pmb->cellbounds.GetBoundsI(IndexDomain::interior);
+   IndexRange jb = pmb->cellbounds.GetBoundsJ(IndexDomain::interior);
+   IndexRange kb = pmb->cellbounds.GetBoundsK(IndexDomain::interior);
+-  // Initialize the magnetic fields.
+-
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a1(
+-      "a1", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a2(
+-      "a2", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a3(
+-      "a3", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-
+   auto &coords = pmb->coords;
+ 
+-  // Initialize components of the vector potential
+-  for (int k = kb.s - 1; k <= kb.e + 1; k++) {
+-    for (int j = jb.s - 1; j <= jb.e + 1; j++) {
+-      for (int i = ib.s - 1; i <= ib.e + 1; i++) {
+-        a1(k, j, i) = A1(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-        a2(k, j, i) = A2(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-        a3(k, j, i) = A3(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-      }
+-    }
+-  }
++  // Components of the vector potential. Evaluated directly (rather than stored) because
++  // there are no ghost cells to hold the neighbors in the ignorable directions of 1D/2D.
++  auto a1 = [&](const int k, const int j, const int i) {
++    return A1(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
++  auto a2 = [&](const int k, const int j, const int i) {
++    return A2(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
++  auto a3 = [&](const int k, const int j, const int i) {
++    return A3(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
+ 
+   // Now initialize rest of the cell centered quantities
+   // initialize conserved variables
+diff --git a/src/pgen/linear_wave_mhd.cpp b/src/pgen/linear_wave_mhd.cpp
+index 4010a0df..30a19f87 100644
+--- a/src/pgen/linear_wave_mhd.cpp
++++ b/src/pgen/linear_wave_mhd.cpp
+@@ -374,35 +374,23 @@ void ProblemGenerator(MeshBlock *pmb, ParameterInput * /*pin*/) {
+   // Initialize the magnetic fields.  Note wavevector, eigenvectors, and other variables
+   // are set in InitUserMeshData
+ 
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a1(
+-      "a1", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a2(
+-      "a2", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-  Kokkos::View<Real ***, parthenon::LayoutWrapper, parthenon::HostMemSpace> a3(
+-      "a3", pmb->cellbounds.ncellsk(IndexDomain::entire),
+-      pmb->cellbounds.ncellsj(IndexDomain::entire),
+-      pmb->cellbounds.ncellsi(IndexDomain::entire));
+-
+   // wave amplitudes
+   dby = amp * rem[NMHDWAVE - 2][wave_flag];
+   dbz = amp * rem[NMHDWAVE - 1][wave_flag];
+ 
+   auto &coords = pmb->coords;
+ 
+-  // Initialize components of the vector potential
+-  for (int k = kb.s - 1; k <= kb.e + 1; k++) {
+-    for (int j = jb.s - 1; j <= jb.e + 1; j++) {
+-      for (int i = ib.s - 1; i <= ib.e + 1; i++) {
+-        a1(k, j, i) = A1(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-        a2(k, j, i) = A2(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-        a3(k, j, i) = A3(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
+-      }
+-    }
+-  }
++  // Components of the vector potential. Evaluated directly (rather than stored) because
++  // there are no ghost cells to hold the neighbors in the ignorable directions of 1D/2D.
++  auto a1 = [&](const int k, const int j, const int i) {
++    return A1(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
++  auto a2 = [&](const int k, const int j, const int i) {
++    return A2(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
++  auto a3 = [&](const int k, const int j, const int i) {
++    return A3(coords.Xc<1>(i), coords.Xc<2>(j), coords.Xc<3>(k));
++  };
+ 
+   // initialize conserved variables
+   auto &rc = pmb->meshblock_data.Get();

@@ -1,0 +1,20 @@
+diff --git a/src/pgen/shattering.cpp b/src/pgen/shattering.cpp
+index 4aa44f1f..37135deb 100644
+--- a/src/pgen/shattering.cpp
++++ b/src/pgen/shattering.cpp
+@@ -47,10 +47,13 @@ void InitUserMeshData(Mesh *mesh, ParameterInput *pin) {
+   auto [mesh_size, meshblock_size] = Mesh::GetRegionSizes(pin);
+ 
+   PARTHENON_REQUIRE_THROWS(
+-      ((mesh_size.xmax(parthenon::X1DIR) - mesh_size.xmin(parthenon::X1DIR) == l_box) &&
++      ((mesh_size.xmin(parthenon::X1DIR) == 0.0) &&
++       (mesh_size.xmin(parthenon::X2DIR) == 0.0) &&
++       (mesh_size.xmin(parthenon::X3DIR) == 0.0) &&
++       (mesh_size.xmax(parthenon::X1DIR) - mesh_size.xmin(parthenon::X1DIR) == l_box) &&
+        (mesh_size.xmax(parthenon::X2DIR) - mesh_size.xmin(parthenon::X2DIR) == l_box) &&
+        (mesh_size.xmax(parthenon::X3DIR) - mesh_size.xmin(parthenon::X3DIR) == l_box)),
+-      "Shattering pgen currently hardcoded to unit box domain.");
++      "Shattering pgen currently hardcoded to unit box domain [0,1]^3.");
+ 
+   const auto dx = l_box / mesh_size.nx(parthenon::X1DIR);
+ 

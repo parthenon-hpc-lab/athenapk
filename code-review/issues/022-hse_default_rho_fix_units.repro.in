@@ -1,0 +1,51 @@
+# HSE cluster relying on the documented/implemented defaults for all physical quantities
+<job>
+problem_id = cluster
+<parthenon/output1>
+file_type  = hst
+dt         = 1e-9
+<parthenon/time>
+nlim       = 0
+tlim       = 1e-3
+integrator = vl2
+<parthenon/mesh>
+nghost = 2
+nx1 = 32
+nx2 = 32
+nx3 = 32
+x1min = -100
+x1max = 100
+x2min = -100
+x2max = 100
+x3min = -100
+x3max = 100
+ix1_bc = outflow
+ox1_bc = outflow
+ix2_bc = outflow
+ox2_bc = outflow
+ix3_bc = outflow
+ox3_bc = outflow
+<parthenon/meshblock>
+nx1 = 16
+nx2 = 16
+nx3 = 16
+<hydro>
+gamma = 1.6666666666666667
+eos = adiabatic
+riemann = hlle
+reconstruction = plm
+He_mass_fraction = 0.25
+<units>
+code_length_cgs = 3.085677580962325e+21
+code_mass_cgs = 1.98841586e+43
+code_time_cgs = 3.15576e+16
+<problem/cluster/gravity>
+include_nfw_g = true
+which_bcg_g = HERNQUIST
+include_smbh_g = true
+g_smoothing_radius = 1e-3
+gravity_srcterm = true
+<problem/cluster/hydrostatic_equilibrium>
+test_he_sphere = true
+<problem/cluster/snia_feedback>
+disabled = true

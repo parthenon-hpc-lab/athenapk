@@ -1,0 +1,39 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index c3a2c860..80d12218 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -114,7 +114,6 @@ int main(int argc, char *argv[]) {
+     pman.app_input->ProblemGenerator = lw_implode::ProblemGenerator;
+   } else if (problem == "rand_blast") {
+     pman.app_input->ProblemGenerator = rand_blast::ProblemGenerator;
+-    Hydro::ProblemInitPackageData = rand_blast::ProblemInitPackageData;
+     Hydro::ProblemSourceFirstOrder = rand_blast::RandomBlasts;
+   } else if (problem == "cluster") {
+     pman.app_input->MeshProblemGenerator = cluster::ProblemGenerator;
+diff --git a/src/pgen/pgen.hpp b/src/pgen/pgen.hpp
+index 2a11f67f..ba02241f 100644
+--- a/src/pgen/pgen.hpp
++++ b/src/pgen/pgen.hpp
+@@ -123,7 +123,6 @@ namespace rand_blast {
+ using namespace parthenon::driver::prelude;
+ 
+ void ProblemGenerator(MeshBlock *pmb, parthenon::ParameterInput *pin);
+-void ProblemInitPackageData(ParameterInput *pin, parthenon::StateDescriptor *pkg);
+ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real);
+ } // namespace rand_blast
+ 
+diff --git a/src/pgen/rand_blast.cpp b/src/pgen/rand_blast.cpp
+index 93902363..3719f683 100644
+--- a/src/pgen/rand_blast.cpp
++++ b/src/pgen/rand_blast.cpp
+@@ -107,10 +107,6 @@ void RandomBlasts(MeshData<Real> *md, const parthenon::SimTime &tm, const Real)
+       });
+ }
+ 
+-void ProblemInitPackageData(ParameterInput * /*pin*/, StateDescriptor * /*pkg*/) {
+-  std::cout << "Hello world" << std::endl;
+-}
+-
+ //========================================================================================
+ //! \fn void MeshBlock::ProblemGenerator(ParameterInput *pin)
+ //! \brief Initialize uniform background for random blasts

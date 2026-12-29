@@ -1,0 +1,15 @@
+diff --git a/inputs/cluster/cluster.in b/inputs/cluster/cluster.in
+index 62d15ac1..4a203bc1 100644
+--- a/inputs/cluster/cluster.in
++++ b/inputs/cluster/cluster.in
+@@ -160,8 +160,8 @@ bondi_beta= 2.0
+ bondi_n0= 2.9379989445851786e+72
+ 
+ <problem/cluster/precessing_jet>
+-jet_phi= 0.15
+-jet_theta_dot= 628.3185307179587
++jet_theta= 0.15
++jet_phi_dot= 628.3185307179587
+ 
+ <problem/cluster/agn_feedback>
+ efficiency = 0.001

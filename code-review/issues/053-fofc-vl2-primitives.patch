@@ -1,0 +1,18 @@
+diff --git a/src/hydro/hydro.cpp b/src/hydro/hydro.cpp
+index f413e8a9..6ecec7bb 100644
+--- a/src/hydro/hydro.cpp
++++ b/src/hydro/hydro.cpp
+@@ -1296,7 +1296,12 @@ TaskStatus FirstOrderFluxCorrect(MeshData<Real> *u0_data, MeshData<Real> *u1_dat
+ 
+   std::vector<parthenon::MetadataFlag> flags_ind({Metadata::Independent});
+   auto u0_cons_pack = u0_data->PackVariablesAndFluxes(flags_ind);
+-  auto const &u0_prim_pack = u0_data->PackVariables(std::vector<std::string>{"prim"});
++  // The low order update needs to be a forward Euler step starting from the state the
++  // fluxes are calculated with. For stages that start from u1 (gam0 = 0, e.g., the full
++  // step of vl2) this is the original state in u1 and for the others the current one in
++  // u0.
++  auto const &u0_prim_pack =
++      (gam0 == 0.0 ? u1_data : u0_data)->PackVariables(std::vector<std::string>{"prim"});
+   auto u1_cons_pack = u1_data->PackVariablesAndFluxes(flags_ind);
+   auto pkg = pmb->packages.Get("Hydro");
+ 

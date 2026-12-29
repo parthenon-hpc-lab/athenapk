@@ -1,0 +1,21 @@
+diff --git a/src/pgen/cluster/cluster_gravity.hpp b/src/pgen/cluster/cluster_gravity.hpp
+index 71055e04..f18ded71 100644
+--- a/src/pgen/cluster/cluster_gravity.hpp
++++ b/src/pgen/cluster/cluster_gravity.hpp
+@@ -145,6 +145,7 @@ class ClusterGravity {
+         pin->GetOrAddReal("problem/cluster/gravity", "c_nfw", 6.81);
+     r_nfw_s_ = calc_R_nfw_s(rho_crit, M_nfw_200, c_nfw);
+     g_const_nfw_ = calc_g_const_nfw(units.gravitational_constant(), M_nfw_200, c_nfw);
++    rho_const_nfw_ = calc_rho_const_nfw(units.gravitational_constant(), M_nfw_200, c_nfw);
+ 
+     // Initialize the BCG Profile
+     alpha_bcg_s_ = pin->GetOrAddReal("problem/cluster/gravity", "alpha_bcg_s", 0.1);
+@@ -154,6 +155,8 @@ class ClusterGravity {
+     r_bcg_s_ = pin->GetOrAddReal("problem/cluster/gravity", "r_bcg_s", 4 * units.kpc());
+     g_const_bcg_ = calc_g_const_bcg(units.gravitational_constant(), which_bcg_g_, M_bcg_s,
+                                     r_bcg_s_, alpha_bcg_s_, beta_bcg_s_);
++    rho_const_bcg_ = calc_rho_const_bcg(units.gravitational_constant(), which_bcg_g_,
++                                        M_bcg_s, r_bcg_s_, alpha_bcg_s_, beta_bcg_s_);
+ 
+     const parthenon::Real m_smbh =
+         pin->GetOrAddReal("problem/cluster/gravity", "m_smbh", 3.4e8 * units.msun());

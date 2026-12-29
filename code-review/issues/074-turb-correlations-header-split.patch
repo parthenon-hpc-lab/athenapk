@@ -1,0 +1,14 @@
+diff --git a/src/pgen/turbulence.cpp b/src/pgen/turbulence.cpp
+index 9e753476..a7dbd2d4 100644
+--- a/src/pgen/turbulence.cpp
++++ b/src/pgen/turbulence.cpp
+@@ -1070,8 +1070,8 @@ TaskStatus ProblemFillTracers(MeshData<Real> *md, const parthenon::SimTime &tm,
+         for (int i = 0; i < n_lookback; i++) {
+           outfile << ", " << var << "[" << i << "]";
+         }
+-        outfile << std::endl;
+       }
++      outfile << std::endl;
+     } else {
+       outfile.open(fname, std::ofstream::out | std::ofstream::app);
+     }

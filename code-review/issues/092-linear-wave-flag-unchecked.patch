@@ -1,0 +1,48 @@
+diff --git a/src/pgen/linear_wave.cpp b/src/pgen/linear_wave.cpp
+index 554d7da8..b0cd11ca 100644
+--- a/src/pgen/linear_wave.cpp
++++ b/src/pgen/linear_wave.cpp
+@@ -72,6 +72,8 @@ Real MaxV2(MeshBlock *pmb, int iout);
+ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   // read global parameters
+   wave_flag = pin->GetInteger("problem/linear_wave", "wave_flag");
++  PARTHENON_REQUIRE_THROWS(wave_flag >= 0 && wave_flag < NWAVE,
++                           "problem/linear_wave/wave_flag is out of range.");
+   amp = pin->GetReal("problem/linear_wave", "amp");
+   vflow = pin->GetOrAddReal("problem/linear_wave", "vflow", 0.0);
+   ang_2 = pin->GetOrAddReal("problem/linear_wave", "ang_2", -999.9);
+@@ -168,6 +170,10 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   // if (pin->GetOrAddBoolean("problem/linear_wave", "test", false) && ncycle == 0) {
+   if (pin->GetOrAddBoolean("problem/linear_wave", "test", false)) {
+     // reinterpret tlim as the number of orbital periods
++    PARTHENON_REQUIRE_THROWS(
++        ev[wave_flag] != 0.0,
++        "problem/linear_wave/test requires a propagating wave, i.e., "
++        "set vflow != 0 for this wave_flag.");
+     Real tlim = pin->GetReal("parthenon/time", "tlim");
+     Real ntlim = lambda / std::abs(ev[wave_flag]) * tlim;
+     tlim = ntlim;
+diff --git a/src/pgen/linear_wave_mhd.cpp b/src/pgen/linear_wave_mhd.cpp
+index 4010a0df..44871d84 100644
+--- a/src/pgen/linear_wave_mhd.cpp
++++ b/src/pgen/linear_wave_mhd.cpp
+@@ -68,6 +68,8 @@ void Eigensystem(const Real d, const Real v1, const Real v2, const Real v3, cons
+ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   // read global parameters
+   wave_flag = pin->GetInteger("problem/linear_wave", "wave_flag");
++  PARTHENON_REQUIRE_THROWS(wave_flag >= 0 && wave_flag < NMHDWAVE,
++                           "problem/linear_wave/wave_flag is out of range.");
+   amp = pin->GetReal("problem/linear_wave", "amp");
+   vflow = pin->GetOrAddReal("problem/linear_wave", "vflow", 0.0);
+   ang_2 = pin->GetOrAddReal("problem/linear_wave", "ang_2", -999.9);
+@@ -162,6 +164,10 @@ void InitUserMeshData(Mesh * /*mesh*/, ParameterInput *pin) {
+   // if (pin->GetOrAddBoolean("problem/linear_wave", "test", false) && ncycle == 0) {
+   if (pin->GetOrAddBoolean("problem/linear_wave", "test", false)) {
+     // reinterpret tlim as the number of orbital periods
++    PARTHENON_REQUIRE_THROWS(
++        ev[wave_flag] != 0.0,
++        "problem/linear_wave/test requires a propagating wave, i.e., "
++        "set vflow != 0 for this wave_flag.");
+     Real tlim = pin->GetReal("parthenon/time", "tlim");
+     Real ntlim = lambda / std::abs(ev[wave_flag]) * tlim;
+     tlim = ntlim;

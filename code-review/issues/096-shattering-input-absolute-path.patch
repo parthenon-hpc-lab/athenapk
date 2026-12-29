@@ -1,0 +1,13 @@
+diff --git a/inputs/shattering.in b/inputs/shattering.in
+index 6ef46670..37f676be 100644
+--- a/inputs/shattering.in
++++ b/inputs/shattering.in
+@@ -61,7 +61,7 @@ first_order_flux_correct = true
+ 
+ <cooling>
+ enable_cooling = tabular                     # turn on with "tabular"
+-table_filename = /workspaces/athenapk/inputs/cooling_tables/schure.cooling_1.0Z
++table_filename = schure.cooling_1.0Z
+ lambda_units_cgs = 1
+ integrator = townsend 
+ cfl = 0
